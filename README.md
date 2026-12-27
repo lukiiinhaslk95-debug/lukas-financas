@@ -6,7 +6,7 @@ Na Análise Rápida, alterne entre gráficos de pizza para ganhos e gastos, um c
 
 No abastecimento, informe os litros e o preço por litro para calcular o total automaticamente. O último preço informado fica salvo no aparelho para os próximos lançamentos, mas pode ser alterado.
 
-O painel de metas mostra os dias da semana em que a meta diária foi atingida e acompanha o lucro acumulado e a meta do mês.
+O painel de metas mostra os dias da semana em que a meta diária foi atingida e inclui um histórico mensal para consultar o lucro de cada dia e ver quando a meta foi batida. Também acompanha o lucro acumulado e a meta do mês.
 
 O consumo da AZ160 é estimado pelos quilômetros lançados usando 31,5 km/L (média de 28–35 km/L). O custo estimado por KM usa o combustível consumido estimado e o preço médio por litro, somado aos outros gastos; o abastecimento comprado não é contado novamente.
 

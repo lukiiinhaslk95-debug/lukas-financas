@@ -181,6 +181,23 @@
 
                 <div class="border-t border-cardborder pt-3 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
+                        <h4 class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Histórico da meta diária</h4>
+                        <span id="monthlyDailyGoalSummary" class="text-[10px] text-slate-400 text-right"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <button id="previousGoalMonth" type="button" aria-label="Mês anterior" class="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white">‹</button>
+                        <input id="goalCalendarMonth" type="month" aria-label="Mês do histórico da meta" class="min-w-0 flex-1 rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-xs text-white text-center [color-scheme:dark]">
+                        <button id="nextGoalMonth" type="button" aria-label="Próximo mês" class="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white">›</button>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center text-[9px] font-semibold text-slate-500" aria-hidden="true">
+                        <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+                    </div>
+                    <div id="monthlyDailyGoalCalendar" class="grid grid-cols-7 gap-1.5" role="group" aria-label="Calendário mensal da meta diária"></div>
+                    <p id="selectedGoalDaySummary" class="rounded-xl bg-slate-950/60 border border-slate-800 px-3 py-2 text-[11px] text-slate-300" aria-live="polite"></p>
+                </div>
+
+                <div class="border-t border-cardborder pt-3 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
                         <h4 class="text-[11px] font-bold text-slate-300 uppercase tracking-wider">Meta mensal</h4>
                         <button id="monthlyGoalEditBtn" onclick="openMonthlyGoalModal()" class="shrink-0 text-[11px] font-bold text-amber-400 hover:text-amber-300 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 transition active:scale-95">Definir meta</button>
                     </div>
@@ -645,6 +662,8 @@
         let analyticsChartInstance = null;
         let currentAnalyticsMetric = 'income';
         let analyticsSelectedDate = '';
+        let goalCalendarMonth = getTodayISO().slice(0, 7);
+        let selectedGoalDate = getTodayISO();
         let deferredPrompt = null;
 
         // PWA Install prompt
@@ -783,6 +802,14 @@
                 document.getElementById('analyticsDate').value = '';
                 renderAnalytics();
             });
+            document.getElementById('goalCalendarMonth').addEventListener('change', event => {
+                if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
+                goalCalendarMonth = event.target.value;
+                selectedGoalDate = `${goalCalendarMonth}-01`;
+                renderDashboard();
+            });
+            document.getElementById('previousGoalMonth').addEventListener('click', () => shiftGoalCalendarMonth(-1));
+            document.getElementById('nextGoalMonth').addEventListener('click', () => shiftGoalCalendarMonth(1));
 
             document.getElementById('entryDate').value = getTodayISO();
             loadProfileAvatar();
@@ -1029,6 +1056,7 @@
                 goalHint.textContent = `Faltam ${formatCurrency(dailyGoal - todayNet)} para bater a meta de hoje.`;
             }
             renderWeeklyGoalCalendar(dailyNetByDate, todayStr);
+            renderMonthlyDailyGoalCalendar(dailyNetByDate, todayStr);
 
             const currentMonth = todayStr.slice(0, 7);
             const monthlyNet = transactions
@@ -1146,6 +1174,75 @@
                     </div>`;
             }).join('');
             lucide.createIcons();
+        }
+
+        function shiftGoalCalendarMonth(offset) {
+            const [year, month] = goalCalendarMonth.split('-').map(Number);
+            const date = new Date(year, month - 1 + offset, 1, 12);
+            goalCalendarMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            selectedGoalDate = `${goalCalendarMonth}-01`;
+            renderDashboard();
+        }
+
+        function selectGoalCalendarDate(isoDate) {
+            selectedGoalDate = isoDate;
+            renderDashboard();
+        }
+
+        function renderMonthlyDailyGoalCalendar(dailyNetByDate, todayStr) {
+            const [year, month] = goalCalendarMonth.split('-').map(Number);
+            const firstDay = new Date(year, month - 1, 1, 12);
+            const daysInMonth = new Date(year, month, 0, 12).getDate();
+            const dayCount = year === Number(todayStr.slice(0, 4)) && month === Number(todayStr.slice(5, 7))
+                ? Number(todayStr.slice(8, 10))
+                : (goalCalendarMonth < todayStr.slice(0, 7) ? daysInMonth : 0);
+            const reachedCount = Array.from({ length: dayCount }, (_, index) => {
+                const isoDate = `${goalCalendarMonth}-${String(index + 1).padStart(2, '0')}`;
+                return dailyGoal > 0 && (dailyNetByDate[isoDate] || 0) >= dailyGoal;
+            }).filter(Boolean).length;
+
+            document.getElementById('goalCalendarMonth').value = goalCalendarMonth;
+            document.getElementById('monthlyDailyGoalSummary').textContent = dailyGoal > 0
+                ? `${reachedCount} ${reachedCount === 1 ? 'dia' : 'dias'} com meta batida`
+                : 'Defina a meta diária';
+
+            const cells = Array(firstDay.getDay()).fill('<span aria-hidden="true"></span>');
+            for (let day = 1; day <= daysInMonth; day++) {
+                const isoDate = `${goalCalendarMonth}-${String(day).padStart(2, '0')}`;
+                const net = dailyNetByDate[isoDate] || 0;
+                const reached = isoDate <= todayStr && dailyGoal > 0 && net >= dailyGoal;
+                const future = isoDate > todayStr;
+                const selected = isoDate === selectedGoalDate;
+                const colorClass = reached
+                    ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300'
+                    : (isoDate === todayStr
+                        ? 'border-amber-500/50 bg-amber-500/10 text-amber-200'
+                        : 'border-slate-800 bg-slate-950/60 text-slate-400');
+                const status = dailyGoal <= 0
+                    ? 'Defina a meta diária'
+                    : (future ? 'Futuro' : (reached ? 'Meta batida' : 'Meta não batida'));
+
+                cells.push(`
+                    <button type="button" onclick="selectGoalCalendarDate('${isoDate}')" ${future ? 'disabled' : ''}
+                        aria-pressed="${selected}" aria-label="${day} de ${String(month).padStart(2, '0')}/${year}: lucro ${formatCurrency(net)}. ${status}."
+                        title="${formatCurrency(net)} · ${status}"
+                        class="relative min-w-0 h-9 rounded-lg border ${colorClass} text-xs font-bold ${selected ? 'ring-2 ring-white/70' : ''} ${future ? 'opacity-40' : 'hover:border-slate-500'} disabled:cursor-default">
+                        ${day}${reached ? '<span class="absolute -top-1 -right-0.5 text-emerald-300 text-[9px]" aria-hidden="true">✓</span>' : ''}
+                    </button>`);
+            }
+            document.getElementById('monthlyDailyGoalCalendar').innerHTML = cells.join('');
+
+            const selectedNet = dailyNetByDate[selectedGoalDate] || 0;
+            const selectedFuture = selectedGoalDate > todayStr;
+            const selectedReached = dailyGoal > 0 && selectedNet >= dailyGoal;
+            const detail = dailyGoal <= 0
+                ? 'Defina uma meta diária para acompanhar esse dia.'
+                : (selectedFuture
+                    ? `Dia ${formatDateBR(selectedGoalDate)}: ainda não chegou.`
+                    : `${formatDateBR(selectedGoalDate)}: lucro ${formatCurrency(selectedNet)} de ${formatCurrency(dailyGoal)} — ${selectedReached ? 'meta batida!' : `faltam ${formatCurrency(Math.max(0, dailyGoal - selectedNet))} para bater a meta.`}`);
+            const detailEl = document.getElementById('selectedGoalDaySummary');
+            detailEl.textContent = detail;
+            detailEl.className = `rounded-xl bg-slate-950/60 border border-slate-800 px-3 py-2 text-[11px] ${selectedReached ? 'text-emerald-300' : 'text-slate-300'}`;
         }
 
         function renderMonthlyGoal(monthlyNet) {
