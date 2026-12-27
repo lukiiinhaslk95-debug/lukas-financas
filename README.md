@@ -2,6 +2,8 @@
 
 App instalável (PWA) para registrar ganhos, despesas, quilometragem, combustível e metas diárias. Os dados são armazenados localmente no aparelho; use o backup JSON nas configurações para transferi-los ou guardá-los.
 
+Na Análise Rápida, alterne entre gráficos de pizza para ganhos e gastos e barras para quilometragem. Toque nas fatias ou na legenda para ver os valores.
+
 ## Publicação
 
 O GitHub Actions publica o site no GitHub Pages automaticamente a cada alteração na branch `main`.

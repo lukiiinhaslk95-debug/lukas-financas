@@ -271,43 +271,20 @@
 
             <!-- 4. Seção: Gráficos / Análise Rápida -->
             <section id="sectionAnalytics" class="hidden space-y-4">
-                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-3">
+                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-4">
+                    <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                        <button type="button" data-analytics-metric="income" onclick="setAnalyticsMetric('income')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">Ganhos</button>
+                        <button type="button" data-analytics-metric="expense" onclick="setAnalyticsMetric('expense')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">Gastos</button>
+                        <button type="button" data-analytics-metric="km" onclick="setAnalyticsMetric('km')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">KM</button>
+                    </div>
                     <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                            <i data-lucide="bar-chart-3" class="w-4 h-4 text-sky-400"></i>
-                            KM Rodado no Período
-                        </h3>
-                        <span id="analyticsKmTotal" class="text-xs font-bold text-sky-400">0,0 km</span>
+                        <h3 id="analyticsChartTitle" class="text-sm font-bold text-white">Ganhos por Aplicativo</h3>
+                        <span id="analyticsChartTotal" class="text-xs font-bold text-emerald-400">R$ 0,00</span>
                     </div>
-                    <div class="relative h-44 w-full">
-                        <canvas id="kmChartCanvas"></canvas>
+                    <div class="relative h-64 w-full">
+                        <canvas id="analyticsChartCanvas"></canvas>
                     </div>
-                </div>
-
-                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-3.5">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                            <i data-lucide="smartphone" class="w-4 h-4 text-emerald-400"></i>
-                            Ganhos por Aplicativo
-                        </h3>
-                        <span id="analyticsIncomeTotal" class="text-xs font-bold text-emerald-400">R$ 0,00</span>
-                    </div>
-                    <div class="relative h-48 w-full">
-                        <canvas id="incomeChartCanvas"></canvas>
-                    </div>
-                </div>
-
-                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-3.5">
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                            <i data-lucide="wrench" class="w-4 h-4 text-rose-400"></i>
-                            Gastos por Categoria
-                        </h3>
-                        <span id="analyticsExpenseTotal" class="text-xs font-bold text-rose-400">R$ 0,00</span>
-                    </div>
-                    <div class="relative h-48 w-full">
-                        <canvas id="expenseChartCanvas"></canvas>
-                    </div>
+                    <p class="text-[11px] text-slate-400 text-center">Toque em uma fatia, barra ou legenda para ver o valor.</p>
                 </div>
             </section>
 
@@ -599,9 +576,8 @@
         let editingId = null;
         let lastDeletedItem = null;
         let toastTimer = null;
-        let kmChartInstance = null;
-        let incomeChartInstance = null;
-        let expenseChartInstance = null;
+        let analyticsChartInstance = null;
+        let currentAnalyticsMetric = 'income';
         let deferredPrompt = null;
 
         // PWA Install prompt
@@ -1069,116 +1045,171 @@
         function renderAnalytics() {
             const list = getFilteredTransactionsByPeriod();
             const totalKm = list.reduce((a, b) => a + (Number(b.km) || 0), 0);
-            document.getElementById('analyticsKmTotal').textContent = formatKm(totalKm);
             const kmByDate = {};
             list.forEach(t => {
                 const kmVal = Number(t.km) || 0;
                 if (kmVal > 0) kmByDate[t.date] = (kmByDate[t.date] || 0) + kmVal;
             });
             const sortedDates = Object.keys(kmByDate).sort();
-            const labels = sortedDates.length > 0 ? sortedDates.map(d => formatDateBR(d)) : ['Sem dados'];
-            const values = sortedDates.length > 0 ? sortedDates.map(d => Number(kmByDate[d].toFixed(1))) : [0];
-
-            const canvas = document.getElementById('kmChartCanvas');
-            if (canvas && typeof Chart !== 'undefined') {
-                if (kmChartInstance) kmChartInstance.destroy();
-                kmChartInstance = new Chart(canvas, {
-                    type: 'bar',
-                    data: {
-                        labels,
-                        datasets: [{
-                            label: 'KM rodado',
-                            data: values,
-                            backgroundColor: 'rgba(56, 189, 248, 0.7)',
-                            borderColor: 'rgba(56, 189, 248, 1)',
-                            borderWidth: 1,
-                            borderRadius: 8
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: { legend: { display: false } },
-                        scales: {
-                            x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
-                            y: { beginAtZero: true, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51, 65, 85, 0.35)' } }
-                        }
-                    }
-                });
-            }
-
             const incomes = list.filter(t => t.type === 'income');
-            const totalIncome = incomes.reduce((a, b) => a + (Number(b.amount) || 0), 0);
-            document.getElementById('analyticsIncomeTotal').textContent = formatCurrency(totalIncome);
             const incomeMap = {};
             incomes.forEach(t => { incomeMap[t.category] = (incomeMap[t.category] || 0) + (Number(t.amount) || 0); });
-            incomeChartInstance = renderCategoryChart(
-                'incomeChartCanvas',
-                incomeChartInstance,
-                incomeMap,
-                'Ganhos',
-                'rgba(52, 211, 153, 0.75)',
-                'rgba(52, 211, 153, 1)'
-            );
-
             const expenses = list.filter(t => t.type === 'expense');
-            const totalExpense = expenses.reduce((a, b) => a + (Number(b.amount) || 0), 0);
-            document.getElementById('analyticsExpenseTotal').textContent = formatCurrency(totalExpense);
             const expenseMap = {};
             expenses.forEach(t => { expenseMap[t.category] = (expenseMap[t.category] || 0) + (Number(t.amount) || 0); });
-            expenseChartInstance = renderCategoryChart(
-                'expenseChartCanvas',
-                expenseChartInstance,
-                expenseMap,
-                'Gastos',
-                'rgba(251, 113, 133, 0.75)',
-                'rgba(251, 113, 133, 1)'
-            );
+            const incomeLabels = Object.keys(incomeMap).sort((a, b) => incomeMap[b] - incomeMap[a]);
+            const expenseLabels = Object.keys(expenseMap).sort((a, b) => expenseMap[b] - expenseMap[a]);
+
+            const chartDefinitions = {
+                income: {
+                    title: 'Ganhos por Aplicativo',
+                    total: formatCurrency(incomes.reduce((sum, t) => sum + (Number(t.amount) || 0), 0)),
+                    labels: incomeLabels,
+                    values: incomeLabels.map(category => incomeMap[category]),
+                    colors: incomeLabels.map(category => getAnalyticsCategoryColor('income', category)),
+                    type: 'doughnut',
+                    legend: true,
+                    totalColor: 'text-emerald-400'
+                },
+                expense: {
+                    title: 'Gastos por Categoria',
+                    total: formatCurrency(expenses.reduce((sum, t) => sum + (Number(t.amount) || 0), 0)),
+                    labels: expenseLabels,
+                    values: expenseLabels.map(category => expenseMap[category]),
+                    colors: expenseLabels.map(category => getAnalyticsCategoryColor('expense', category)),
+                    type: 'doughnut',
+                    legend: true,
+                    totalColor: 'text-rose-400'
+                },
+                km: {
+                    title: 'KM Rodado no Período',
+                    total: formatKm(totalKm),
+                    labels: sortedDates.map(formatDateBR),
+                    values: sortedDates.map(date => Number(kmByDate[date].toFixed(1))),
+                    colors: ['#38bdf8'],
+                    type: 'bar',
+                    legend: false,
+                    totalColor: 'text-sky-400'
+                }
+            };
+            const definition = chartDefinitions[currentAnalyticsMetric];
+            const hasData = definition.values.length > 0;
+            document.getElementById('analyticsChartTitle').textContent = definition.title;
+            const totalEl = document.getElementById('analyticsChartTotal');
+            totalEl.textContent = definition.total;
+            totalEl.className = `text-xs font-bold ${definition.totalColor}`;
+            updateAnalyticsMetricButtonsUI();
+            analyticsChartInstance = renderAnalyticsChart({
+                labels: hasData ? definition.labels : ['Sem dados'],
+                values: hasData ? definition.values : [0],
+                type: definition.type,
+                colors: definition.colors,
+                legend: definition.legend,
+                label: currentAnalyticsMetric === 'income' ? 'Ganho' : (currentAnalyticsMetric === 'expense' ? 'Gasto' : 'KM rodado')
+            });
         }
 
-        function renderCategoryChart(canvasId, currentChart, categoryMap, label, backgroundColor, borderColor) {
-            if (currentChart) currentChart.destroy();
-            const canvas = document.getElementById(canvasId);
+        function getAnalyticsCategoryColor(type, category) {
+            const colors = {
+                income: {
+                    'Keeta': '#fbbf24',
+                    '99Food': '#eab308',
+                    '99Moto / Uber Moto': '#38bdf8',
+                    'iFood': '#fb7185',
+                    'Particular / Outros': '#34d399'
+                },
+                expense: {
+                    'Gasolina': '#fb923c',
+                    'Manutenção': '#f43f5e',
+                    'Aluguel da Moto': '#a855f7',
+                    'Alimentação': '#22d3ee',
+                    'Outros gastos': '#94a3b8'
+                }
+            };
+            return colors[type][category] || '#818cf8';
+        }
+
+        function updateAnalyticsMetricButtonsUI() {
+            document.querySelectorAll('.analytics-metric-btn').forEach(button => {
+                const active = button.dataset.analyticsMetric === currentAnalyticsMetric;
+                button.className = active
+                    ? 'analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition bg-slate-700 text-white shadow'
+                    : 'analytics-metric-btn py-2 rounded-lg text-[11px] font-semibold transition text-slate-400 hover:text-white';
+                button.setAttribute('aria-pressed', String(active));
+            });
+        }
+
+        function setAnalyticsMetric(metric) {
+            if (!['income', 'expense', 'km'].includes(metric)) return;
+            currentAnalyticsMetric = metric;
+            renderAnalytics();
+        }
+
+        function renderAnalyticsChart({ labels, values, type, colors, legend, label }) {
+            if (analyticsChartInstance) analyticsChartInstance.destroy();
+            const canvas = document.getElementById('analyticsChartCanvas');
             if (!canvas || typeof Chart === 'undefined') return null;
 
-            const entries = Object.entries(categoryMap).sort((a, b) => b[1] - a[1]);
-            const hasData = entries.length > 0;
+            const doughnut = type === 'doughnut';
+            const data = {
+                labels,
+                datasets: [{
+                    label,
+                    data: values,
+                    backgroundColor: doughnut ? labels.map((_, index) => colors[index % colors.length]) : 'rgba(56, 189, 248, 0.75)',
+                    borderColor: doughnut ? '#131b2c' : 'rgba(56, 189, 248, 1)',
+                    borderWidth: doughnut ? 3 : 1,
+                    borderRadius: doughnut ? 0 : 8,
+                    hoverOffset: doughnut ? 8 : 0
+                }]
+            };
             return new Chart(canvas, {
-                type: 'bar',
+                type,
                 data: {
-                    labels: hasData ? entries.map(([category]) => category) : ['Sem dados'],
-                    datasets: [{
-                        label,
-                        data: hasData ? entries.map(([, amount]) => Number(amount.toFixed(2))) : [0],
-                        backgroundColor,
-                        borderColor,
-                        borderWidth: 1,
-                        borderRadius: 8
-                    }]
+                    ...data
                 },
                 options: {
-                    indexAxis: 'y',
                     responsive: true,
                     maintainAspectRatio: false,
                     plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { label: context => `${label}: ${formatCurrency(context.raw)}` } }
-                    },
-                    scales: {
-                        x: {
-                            beginAtZero: true,
-                            ticks: {
-                                color: '#94a3b8',
-                                font: { size: 10 },
-                                callback: value => formatCurrency(value).replace(',00', '')
-                            },
-                            grid: { color: 'rgba(51, 65, 85, 0.35)' }
+                        legend: {
+                            display: legend,
+                            position: 'bottom',
+                            labels: { color: '#cbd5e1', boxWidth: 10, boxHeight: 10, padding: 12, font: { size: 10 } },
+                            onClick: (event, item, chartLegend) => {
+                                const chart = chartLegend.chart;
+                                const value = chart.data.datasets[0].data[item.index];
+                                showToast(`${chart.data.labels[item.index]}: ${formatCurrency(value)}`);
+                            }
                         },
-                        y: {
-                            ticks: { color: '#cbd5e1', font: { size: 10 }, autoSkip: false },
-                            grid: { display: false }
+                        tooltip: {
+                            callbacks: {
+                                label: context => doughnut
+                                    ? `${context.label}: ${formatCurrency(context.raw)}`
+                                    : `${label}: ${formatKm(context.raw)}`
+                            }
                         }
-                    }
+                    },
+                    ...(doughnut ? {
+                        cutout: '62%',
+                        onClick: (event, elements, chart) => {
+                            if (elements.length === 0) return;
+                            const index = elements[0].index;
+                            showToast(`${chart.data.labels[index]}: ${formatCurrency(chart.data.datasets[0].data[index])}`);
+                        }
+                    } : {
+                        scales: {
+                            x: {
+                                ticks: { color: '#94a3b8', font: { size: 10 }, maxRotation: 0 },
+                                grid: { display: false }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: { color: '#94a3b8', font: { size: 10 } },
+                                grid: { color: 'rgba(51, 65, 85, 0.35)' }
+                            }
+                        }
+                    })
                 }
             });
         }
@@ -1197,7 +1228,7 @@
                 tabHist.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200';
                 secAnal.classList.remove('hidden'); secHist.classList.add('hidden');
                 requestAnimationFrame(() => {
-                    [kmChartInstance, incomeChartInstance, expenseChartInstance].forEach(chart => chart && chart.resize());
+                    if (analyticsChartInstance) analyticsChartInstance.resize();
                 });
             }
             lucide.createIcons();
