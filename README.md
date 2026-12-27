@@ -4,7 +4,7 @@ App instalável (PWA) para registrar ganhos, despesas, quilometragem, combustív
 
 ## Publicação
 
-O GitHub Actions publica automaticamente este site no GitHub Pages quando há alterações na branch `main`.
+No repositório, abra **Settings > Pages** e selecione **Deploy from a branch**, branch `main` e pasta `/(root)`. O GitHub Pages publicará o site e atualizará a publicação automaticamente quando houver alterações na branch.
 
 ## Instalação
 
