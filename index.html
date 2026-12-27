@@ -280,15 +280,19 @@
                 <p id="fuelEstimateHint" class="text-[11px] text-orange-300/90 bg-orange-500/10 border border-orange-500/20 rounded-xl px-3 py-2 text-center"></p>
             </section>
 
-            <!-- Abas: Histórico vs Análise Rápida -->
-            <div class="grid grid-cols-2 p-1 rounded-2xl bg-cardbg border border-cardborder">
+            <!-- Abas principais -->
+            <div class="grid grid-cols-3 p-1 rounded-2xl bg-cardbg border border-cardborder">
                 <button id="tabHistory" onclick="switchTab('history')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-slate-800 text-white shadow">
                     <i data-lucide="list" class="w-4 h-4"></i>
                     Histórico
                 </button>
                 <button id="tabAnalytics" onclick="switchTab('analytics')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200">
                     <i data-lucide="pie-chart" class="w-4 h-4"></i>
-                    Análise Rápida
+                    Análise
+                </button>
+                <button id="tabWork" onclick="switchTab('work')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200">
+                    <i data-lucide="clock-3" class="w-4 h-4"></i>
+                    Trabalho
                 </button>
             </div>
 
@@ -351,6 +355,75 @@
                         <canvas id="analyticsChartCanvas"></canvas>
                     </div>
                     <p id="analyticsChartHint" class="text-[11px] text-slate-400 text-center">Toque em uma fatia, barra ou legenda para ver o valor.</p>
+                </div>
+            </section>
+
+            <section id="sectionWork" class="hidden space-y-4">
+                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-bold text-white">Dias trabalhados e folgas</h3>
+                        <span id="workMonthSummary" class="text-[10px] text-slate-400 text-right"></span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <button id="previousWorkMonth" type="button" aria-label="Mês anterior" class="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white">‹</button>
+                        <input id="workCalendarMonth" type="month" aria-label="Mês dos dias trabalhados" class="min-w-0 flex-1 rounded-lg bg-slate-950 border border-slate-800 px-2 py-1.5 text-xs text-white text-center [color-scheme:dark]">
+                        <button id="nextWorkMonth" type="button" aria-label="Próximo mês" class="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 text-slate-300 hover:text-white">›</button>
+                    </div>
+                    <div class="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-400">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Trabalhou</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-400"></span>Folga</span>
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-600"></span>Não registrado</span>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center text-[9px] font-semibold text-slate-500" aria-hidden="true">
+                        <span>Dom</span><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span><span>Sáb</span>
+                    </div>
+                    <div id="workCalendar" class="grid grid-cols-7 gap-1.5" role="group" aria-label="Calendário de trabalho e folgas"></div>
+                </div>
+
+                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-4">
+                    <div class="flex items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-white">Resumo do dia</h3>
+                            <p id="workSelectedDateLabel" class="text-[11px] text-slate-400 mt-0.5"></p>
+                        </div>
+                        <span id="workSelectedStatus" class="px-2.5 py-1 rounded-full text-[10px] font-bold"></span>
+                    </div>
+                    <label for="workSelectedDate" class="block text-[11px] font-semibold text-slate-300">Escolher data</label>
+                    <input id="workSelectedDate" type="date" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white [color-scheme:dark]">
+                    <div class="grid grid-cols-3 gap-2">
+                        <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2 text-center">
+                            <span class="block text-[10px] font-medium text-emerald-300">Ganhos do dia</span>
+                            <p id="workDayIncome" class="text-xs font-extrabold text-white mt-1">R$ 0,00</p>
+                        </div>
+                        <div class="rounded-xl bg-sky-500/10 border border-sky-500/20 p-2 text-center">
+                            <span class="block text-[10px] font-medium text-sky-300">Ganho / hora</span>
+                            <p id="workHourlyIncome" class="text-xs font-extrabold text-white mt-1">—</p>
+                        </div>
+                        <div class="rounded-xl bg-amber-500/10 border border-amber-500/20 p-2 text-center">
+                            <span class="block text-[10px] font-medium text-amber-300">Ganho / entrega</span>
+                            <p id="workDeliveryIncome" class="text-xs font-extrabold text-white mt-1">—</p>
+                        </div>
+                    </div>
+                    <form id="workDayForm" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="markWorkedBtn" type="button" onclick="markWorkdayWorked()" class="py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-bold transition">Trabalhei</button>
+                            <button id="markDayOffBtn" type="button" onclick="markWorkdayOff()" class="py-2.5 rounded-xl border border-violet-500/30 bg-violet-500/10 text-violet-300 text-xs font-bold transition">Folga</button>
+                        </div>
+                        <div id="workDayFields" class="hidden space-y-3">
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="space-y-1.5">
+                                    <span class="block text-xs font-semibold text-slate-300">Horas trabalhadas</span>
+                                    <input id="workHoursInput" type="number" min="0" max="24" step="0.25" required inputmode="decimal" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" placeholder="Ex.: 8">
+                                </label>
+                                <label class="space-y-1.5">
+                                    <span class="block text-xs font-semibold text-slate-300">Entregas feitas</span>
+                                    <input id="workDeliveriesInput" type="number" min="0" step="1" required inputmode="numeric" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" placeholder="Ex.: 15">
+                                </label>
+                            </div>
+                            <button id="saveWorkDayBtn" type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Salvar horas e entregas</button>
+                        </div>
+                    </form>
+                    <p id="workDayHint" class="text-[11px] text-slate-400 text-center">Marque se trabalhou ou se foi folga. Os ganhos vêm dos lançamentos desse dia.</p>
                 </div>
             </section>
 
@@ -596,7 +669,7 @@
                 </div>
                 <div>
                     <h3 class="text-base font-bold text-white">Tem certeza?</h3>
-                    <p id="confirmMessage" class="text-xs text-slate-400 mt-1">Essa ação apagará todos os lançamentos salvos.</p>
+                    <p id="confirmMessage" class="text-xs text-slate-400 mt-1">Essa ação apagará os lançamentos e registros de trabalho salvos.</p>
                 </div>
                 <div class="grid grid-cols-2 gap-2.5">
                     <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">Cancelar</button>
@@ -637,6 +710,7 @@
 
         const MAINTENANCE_SUBCATEGORIES = ['Óleo', 'Pneu', 'Relação', 'Freio', 'Elétrica', 'Outros'];
         const STORAGE_KEY = 'saldomoto_transactions_v1';
+        const WORK_DAYS_STORAGE_KEY = 'lukas_work_days_v1';
         const AVATAR_STORAGE_KEY = 'lukas_profile_avatar_v1';
         const GOAL_STORAGE_KEY = 'lukas_daily_goal_v1';
         const MONTHLY_GOAL_STORAGE_KEY = 'lukas_monthly_goal_v1';
@@ -645,6 +719,7 @@
         const BIKE_TANK_CAPACITY_LITERS = 13;
 
         let transactions = [];
+        let workDays = {};
         let dailyGoal = 180;
         let monthlyGoal = 0;
         let lastFuelPricePerLiter = 0;
@@ -664,6 +739,8 @@
         let analyticsSelectedDate = '';
         let goalCalendarMonth = getTodayISO().slice(0, 7);
         let selectedGoalDate = getTodayISO();
+        let workCalendarMonth = getTodayISO().slice(0, 7);
+        let selectedWorkDate = getTodayISO();
         let deferredPrompt = null;
 
         // PWA Install prompt
@@ -757,6 +834,18 @@
                 loadSampleData(false);
             }
 
+            const savedWorkDays = localStorage.getItem(WORK_DAYS_STORAGE_KEY);
+            if (savedWorkDays) {
+                try {
+                    const parsedWorkDays = JSON.parse(savedWorkDays);
+                    workDays = parsedWorkDays && typeof parsedWorkDays === 'object' && !Array.isArray(parsedWorkDays)
+                        ? parsedWorkDays
+                        : {};
+                } catch {
+                    workDays = {};
+                }
+            }
+
             const savedGoal = localStorage.getItem(GOAL_STORAGE_KEY);
             if (savedGoal !== null && !Number.isNaN(Number(savedGoal))) {
                 dailyGoal = Number(savedGoal);
@@ -810,6 +899,21 @@
             });
             document.getElementById('previousGoalMonth').addEventListener('click', () => shiftGoalCalendarMonth(-1));
             document.getElementById('nextGoalMonth').addEventListener('click', () => shiftGoalCalendarMonth(1));
+            document.getElementById('workCalendarMonth').addEventListener('change', event => {
+                if (!/^\d{4}-\d{2}$/.test(event.target.value)) return;
+                workCalendarMonth = event.target.value;
+                selectedWorkDate = `${workCalendarMonth}-01`;
+                renderWorkTab();
+            });
+            document.getElementById('previousWorkMonth').addEventListener('click', () => shiftWorkCalendarMonth(-1));
+            document.getElementById('nextWorkMonth').addEventListener('click', () => shiftWorkCalendarMonth(1));
+            document.getElementById('workSelectedDate').addEventListener('change', event => {
+                if (!/^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) return;
+                selectedWorkDate = event.target.value;
+                workCalendarMonth = selectedWorkDate.slice(0, 7);
+                renderWorkTab();
+            });
+            document.getElementById('workDayForm').addEventListener('submit', saveWorkdayDetails);
 
             document.getElementById('entryDate').value = getTodayISO();
             loadProfileAvatar();
@@ -931,6 +1035,7 @@
 
         function saveToStorage() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            localStorage.setItem(WORK_DAYS_STORAGE_KEY, JSON.stringify(workDays));
         }
 
         function loadSampleData(showMsg = true) {
@@ -976,6 +1081,7 @@
             renderDashboard();
             renderHistory();
             renderAnalytics();
+            renderWorkTab();
             lucide.createIcons();
         }
 
@@ -1492,6 +1598,142 @@
             renderAnalytics();
         }
 
+        function shiftWorkCalendarMonth(offset) {
+            const [year, month] = workCalendarMonth.split('-').map(Number);
+            const date = new Date(year, month - 1 + offset, 1, 12);
+            workCalendarMonth = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+            selectedWorkDate = `${workCalendarMonth}-01`;
+            renderWorkTab();
+        }
+
+        function selectWorkdayDate(isoDate) {
+            selectedWorkDate = isoDate;
+            workCalendarMonth = isoDate.slice(0, 7);
+            renderWorkTab();
+        }
+
+        function renderWorkTab() {
+            const [year, month] = workCalendarMonth.split('-').map(Number);
+            const firstDay = new Date(year, month - 1, 1, 12);
+            const daysInMonth = new Date(year, month, 0, 12).getDate();
+            const today = getTodayISO();
+            const monthRecords = Object.entries(workDays).filter(([date]) => date.startsWith(workCalendarMonth));
+            const workedCount = monthRecords.filter(([, record]) => record.status === 'worked').length;
+            const dayOffCount = monthRecords.filter(([, record]) => record.status === 'off').length;
+            document.getElementById('workCalendarMonth').value = workCalendarMonth;
+            const workedSummary = workedCount === 1 ? '1 dia trabalhado' : `${workedCount} dias trabalhados`;
+            const dayOffSummary = `${dayOffCount} ${dayOffCount === 1 ? 'folga' : 'folgas'}`;
+            document.getElementById('workMonthSummary').textContent = `${workedSummary} · ${dayOffSummary}`;
+
+            const cells = Array(firstDay.getDay()).fill('<span aria-hidden="true"></span>');
+            for (let day = 1; day <= daysInMonth; day++) {
+                const isoDate = `${workCalendarMonth}-${String(day).padStart(2, '0')}`;
+                const record = workDays[isoDate];
+                const isToday = isoDate === today;
+                const selected = isoDate === selectedWorkDate;
+                const isFuture = isoDate > today;
+                const colorClass = record?.status === 'worked'
+                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                    : (record?.status === 'off'
+                        ? 'border-violet-500/40 bg-violet-500/10 text-violet-300'
+                        : (isToday ? 'border-amber-500/50 bg-amber-500/10 text-amber-200' : 'border-slate-800 bg-slate-950/60 text-slate-400'));
+                const marker = record?.status === 'worked' ? '✓' : (record?.status === 'off' ? 'F' : '·');
+                const status = record?.status === 'worked' ? 'Trabalhou' : (record?.status === 'off' ? 'Folga' : 'Não registrado');
+
+                cells.push(`
+                    <button type="button" onclick="selectWorkdayDate('${isoDate}')" aria-pressed="${selected}"
+                        aria-label="${day} de ${String(month).padStart(2, '0')}/${year}: ${status}."
+                        title="${status}${isFuture && !record ? ' · futuro' : ''}"
+                        class="relative min-w-0 h-11 rounded-lg border ${colorClass} text-xs font-bold ${selected ? 'ring-2 ring-white/70' : ''} hover:border-slate-500">
+                        <span class="block leading-none">${day}</span>
+                        <span class="block text-[9px] leading-none mt-1 opacity-80">${marker}</span>
+                    </button>`);
+            }
+            document.getElementById('workCalendar').innerHTML = cells.join('');
+
+            const record = workDays[selectedWorkDate];
+            const selectedFuture = selectedWorkDate > today;
+            const income = transactions
+                .filter(transaction => transaction.date === selectedWorkDate && transaction.type === 'income')
+                .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
+            const hours = Number(record?.hours) || 0;
+            const deliveries = Number(record?.deliveries) || 0;
+            document.getElementById('workSelectedDate').value = selectedWorkDate;
+            document.getElementById('workSelectedDateLabel').textContent = formatDateBR(selectedWorkDate);
+            document.getElementById('workDayIncome').textContent = formatCurrency(income);
+            document.getElementById('workHourlyIncome').textContent = record?.status === 'worked' && hours > 0
+                ? `${formatCurrency(income / hours)} / h`
+                : '—';
+            document.getElementById('workDeliveryIncome').textContent = record?.status === 'worked' && deliveries > 0
+                ? `${formatCurrency(income / deliveries)}`
+                : '—';
+
+            const statusEl = document.getElementById('workSelectedStatus');
+            const statusText = record?.status === 'worked'
+                ? 'Trabalhou'
+                : (record?.status === 'off' ? 'Folga' : (selectedFuture ? 'Planejamento' : 'Não registrado'));
+            const statusClass = record?.status === 'worked'
+                ? 'bg-emerald-500/15 text-emerald-300'
+                : (record?.status === 'off' ? 'bg-violet-500/15 text-violet-300' : 'bg-slate-800 text-slate-300');
+            statusEl.textContent = statusText;
+            statusEl.className = `px-2.5 py-1 rounded-full text-[10px] font-bold ${statusClass}`;
+
+            document.getElementById('workDayFields').classList.toggle('hidden', record?.status !== 'worked');
+            document.getElementById('workHoursInput').value = record?.status === 'worked' ? String(record.hours ?? '') : '';
+            document.getElementById('workDeliveriesInput').value = record?.status === 'worked' ? String(record.deliveries ?? '') : '';
+            document.getElementById('markWorkedBtn').disabled = selectedFuture;
+            document.getElementById('markWorkedBtn').classList.toggle('opacity-40', selectedFuture);
+            document.getElementById('saveWorkDayBtn').disabled = selectedFuture;
+            document.getElementById('saveWorkDayBtn').classList.toggle('opacity-40', selectedFuture);
+            document.getElementById('workDayHint').textContent = record?.status === 'off'
+                ? 'Folga registrada. Os ganhos do dia continuam sendo somados aos lançamentos existentes.'
+                : (record?.status === 'worked'
+                    ? 'Informe o total de horas e entregas do dia. Os ganhos são calculados automaticamente.'
+                    : (selectedFuture
+                        ? 'Você pode marcar uma folga planejada; dias futuros não podem ser registrados como trabalhados.'
+                        : 'Marque se trabalhou ou se foi folga. Os ganhos vêm dos lançamentos desse dia.'));
+        }
+
+        function markWorkdayWorked() {
+            if (selectedWorkDate > getTodayISO()) {
+                showToast('Não é possível registrar trabalho em um dia futuro.');
+                return;
+            }
+            const current = workDays[selectedWorkDate];
+            workDays[selectedWorkDate] = {
+                status: 'worked',
+                hours: current?.status === 'worked' ? Number(current.hours) || 0 : 0,
+                deliveries: current?.status === 'worked' ? Number(current.deliveries) || 0 : 0
+            };
+            saveToStorage();
+            renderWorkTab();
+        }
+
+        function markWorkdayOff() {
+            workDays[selectedWorkDate] = { status: 'off', hours: 0, deliveries: 0 };
+            saveToStorage();
+            renderWorkTab();
+            showToast('Folga registrada!');
+        }
+
+        function saveWorkdayDetails(event) {
+            event.preventDefault();
+            if (selectedWorkDate > getTodayISO()) {
+                showToast('Não é possível registrar trabalho em um dia futuro.');
+                return;
+            }
+            const hours = Number(document.getElementById('workHoursInput').value);
+            const deliveries = Number(document.getElementById('workDeliveriesInput').value);
+            if (!Number.isFinite(hours) || hours < 0 || hours > 24 || !Number.isInteger(deliveries) || deliveries < 0) {
+                showToast('Confira as horas e a quantidade de entregas.');
+                return;
+            }
+            workDays[selectedWorkDate] = { status: 'worked', hours, deliveries };
+            saveToStorage();
+            renderWorkTab();
+            showToast('Horas e entregas salvas!');
+        }
+
         function renderAnalyticsChart({ labels, values, type, colors, legend, label }) {
             if (analyticsChartInstance) analyticsChartInstance.destroy();
             const canvas = document.getElementById('analyticsChartCanvas');
@@ -1562,18 +1804,20 @@
         }
 
         function switchTab(tab) {
-            const tabHist = document.getElementById('tabHistory');
-            const tabAnal = document.getElementById('tabAnalytics');
-            const secHist = document.getElementById('sectionHistory');
-            const secAnal = document.getElementById('sectionAnalytics');
-            if (tab === 'history') {
-                tabHist.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-slate-800 text-white shadow';
-                tabAnal.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200';
-                secHist.classList.remove('hidden'); secAnal.classList.add('hidden');
-            } else {
-                tabAnal.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-slate-800 text-white shadow';
-                tabHist.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200';
-                secAnal.classList.remove('hidden'); secHist.classList.add('hidden');
+            const tabs = {
+                history: ['tabHistory', 'sectionHistory'],
+                analytics: ['tabAnalytics', 'sectionAnalytics'],
+                work: ['tabWork', 'sectionWork']
+            };
+            Object.entries(tabs).forEach(([key, [tabId, sectionId]]) => {
+                const active = key === tab;
+                document.getElementById(tabId).className = active
+                    ? 'py-2.5 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition bg-slate-800 text-white shadow'
+                    : 'py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-slate-200';
+                document.getElementById(tabId).setAttribute('aria-pressed', String(active));
+                document.getElementById(sectionId).classList.toggle('hidden', !active);
+            });
+            if (tab === 'analytics') {
                 requestAnimationFrame(() => {
                     if (analyticsChartInstance) analyticsChartInstance.resize();
                 });
@@ -1876,10 +2120,11 @@
             document.getElementById('confirmModal').classList.remove('hidden');
             document.getElementById('confirmActionBtn').onclick = () => {
                 transactions = [];
+                workDays = {};
                 saveToStorage();
                 renderAll();
                 closeConfirmModal();
-                showToast('Todos os dados foram apagados.');
+                showToast('Lançamentos e registros de trabalho apagados.');
             };
         }
 
@@ -1894,7 +2139,8 @@
                 monthlyGoal,
                 fuelPricePerLiter: lastFuelPricePerLiter,
                 avatar: localStorage.getItem(AVATAR_STORAGE_KEY) || null,
-                transactions
+                transactions,
+                workDays
             };
             const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -1916,6 +2162,9 @@
                     const list = Array.isArray(data) ? data : (Array.isArray(data.transactions) ? data.transactions : null);
                     if (!list) throw new Error('Formato inválido');
                     transactions = list;
+                    if (data.workDays && typeof data.workDays === 'object' && !Array.isArray(data.workDays)) {
+                        workDays = data.workDays;
+                    }
                     if (typeof data.dailyGoal === 'number') {
                         dailyGoal = data.dailyGoal;
                         localStorage.setItem(GOAL_STORAGE_KEY, String(dailyGoal));

@@ -8,6 +8,8 @@ No abastecimento, informe os litros e o preço por litro para calcular o total a
 
 O painel de metas mostra os dias da semana em que a meta diária foi atingida e inclui um histórico mensal para consultar o lucro de cada dia e ver quando a meta foi batida. Também acompanha o lucro acumulado e a meta do mês.
 
+Na aba Trabalho, registre os dias trabalhados ou de folga e informe horas e entregas por dia. Os ganhos por hora e por entrega são calculados automaticamente a partir dos ganhos registrados naquela data.
+
 O consumo da AZ160 é estimado pelos quilômetros lançados usando 31,5 km/L (média de 28–35 km/L). O custo estimado por KM usa o combustível consumido estimado e o preço médio por litro, somado aos outros gastos; o abastecimento comprado não é contado novamente.
 
 ## Publicação
