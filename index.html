@@ -294,6 +294,28 @@
             <!-- 4. Seção: Gráficos / Análise Rápida -->
             <section id="sectionAnalytics" class="hidden space-y-4">
                 <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-4">
+                    <div class="flex items-center gap-3">
+                        <label for="analyticsDate" class="text-xs font-semibold text-slate-300 whitespace-nowrap">Ver um dia específico</label>
+                        <input id="analyticsDate" type="date" class="min-w-0 flex-1 rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white [color-scheme:dark]">
+                        <button id="clearAnalyticsDate" type="button" class="hidden shrink-0 px-2.5 py-2 rounded-xl bg-slate-800 text-[11px] font-semibold text-slate-300 hover:text-white">Limpar</button>
+                    </div>
+                    <div id="analyticsDailySummary" class="hidden space-y-2">
+                        <h3 id="analyticsDailySummaryTitle" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Resumo do dia</h3>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-2 text-center">
+                                <span class="block text-[10px] font-medium text-emerald-300">Ganhos</span>
+                                <p id="analyticsDailyIncome" class="text-xs font-extrabold text-white mt-1">R$ 0,00</p>
+                            </div>
+                            <div class="rounded-xl bg-rose-500/10 border border-rose-500/20 p-2 text-center">
+                                <span class="block text-[10px] font-medium text-rose-300">Gastos</span>
+                                <p id="analyticsDailyExpense" class="text-xs font-extrabold text-white mt-1">R$ 0,00</p>
+                            </div>
+                            <div class="rounded-xl bg-sky-500/10 border border-sky-500/20 p-2 text-center">
+                                <span class="block text-[10px] font-medium text-sky-300">KM rodados</span>
+                                <p id="analyticsDailyKm" class="text-xs font-extrabold text-white mt-1">0,0 km</p>
+                            </div>
+                        </div>
+                    </div>
                     <div class="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
                         <button type="button" data-analytics-metric="income" onclick="setAnalyticsMetric('income')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">Ganhos</button>
                         <button type="button" data-analytics-metric="expense" onclick="setAnalyticsMetric('expense')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">Gastos</button>
@@ -618,6 +640,7 @@
         let toastTimer = null;
         let analyticsChartInstance = null;
         let currentAnalyticsMetric = 'income';
+        let analyticsSelectedDate = '';
         let deferredPrompt = null;
 
         // PWA Install prompt
@@ -745,6 +768,16 @@
                     updateTypeFilterButtonsUI();
                     renderHistory();
                 });
+            });
+
+            document.getElementById('analyticsDate').addEventListener('change', event => {
+                analyticsSelectedDate = event.target.value;
+                renderAnalytics();
+            });
+            document.getElementById('clearAnalyticsDate').addEventListener('click', () => {
+                analyticsSelectedDate = '';
+                document.getElementById('analyticsDate').value = '';
+                renderAnalytics();
             });
 
             document.getElementById('entryDate').value = getTodayISO();
@@ -1210,7 +1243,9 @@
         }
 
         function renderAnalytics() {
-            const list = getFilteredTransactionsByPeriod();
+            const list = analyticsSelectedDate
+                ? transactions.filter(t => t.date === analyticsSelectedDate)
+                : getFilteredTransactionsByPeriod();
             const totalKm = list.reduce((a, b) => a + (Number(b.km) || 0), 0);
             const kmByDate = {};
             list.forEach(t => {
@@ -1230,6 +1265,19 @@
             const expenseTotal = expenses.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
             const combinedTotal = incomeTotal + expenseTotal;
             const expenseShare = combinedTotal > 0 ? expenseTotal / combinedTotal * 100 : 0;
+
+            const datePicker = document.getElementById('analyticsDate');
+            const clearDateButton = document.getElementById('clearAnalyticsDate');
+            const dailySummary = document.getElementById('analyticsDailySummary');
+            datePicker.value = analyticsSelectedDate;
+            clearDateButton.classList.toggle('hidden', !analyticsSelectedDate);
+            dailySummary.classList.toggle('hidden', !analyticsSelectedDate);
+            if (analyticsSelectedDate) {
+                document.getElementById('analyticsDailySummaryTitle').textContent = `Resumo de ${formatDateBR(analyticsSelectedDate)}`;
+                document.getElementById('analyticsDailyIncome').textContent = formatCurrency(incomeTotal);
+                document.getElementById('analyticsDailyExpense').textContent = formatCurrency(expenseTotal);
+                document.getElementById('analyticsDailyKm').textContent = formatKm(totalKm);
+            }
 
             const chartDefinitions = {
                 income: {
@@ -1275,14 +1323,18 @@
                 }
             };
             const definition = chartDefinitions[currentAnalyticsMetric];
-            const hasData = definition.values.length > 0;
+            const hasData = currentAnalyticsMetric === 'comparison'
+                ? combinedTotal > 0
+                : definition.values.length > 0;
             document.getElementById('analyticsChartTitle').textContent = definition.title;
             const totalEl = document.getElementById('analyticsChartTotal');
             totalEl.textContent = definition.total;
             totalEl.className = `text-xs font-bold ${definition.totalColor}`;
-            document.getElementById('analyticsChartHint').textContent = definition.showPercentages
-                ? 'Percentual de cada valor sobre a soma de ganhos e gastos. Toque no gráfico para ver os valores.'
-                : 'Toque em uma fatia, barra ou legenda para ver o valor.';
+            document.getElementById('analyticsChartHint').textContent = !hasData && analyticsSelectedDate
+                ? 'Sem lançamentos deste tipo neste dia.'
+                : (definition.showPercentages
+                    ? 'Percentual de cada valor sobre a soma de ganhos e gastos. Toque no gráfico para ver os valores.'
+                    : 'Toque em uma fatia, barra ou legenda para ver o valor.');
             updateAnalyticsMetricButtonsUI();
             const chartLabels = hasData && definition.showPercentages
                 ? definition.labels.map((label, index) => {
