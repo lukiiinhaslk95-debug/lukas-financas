@@ -4,6 +4,8 @@ App instalável (PWA) para registrar ganhos, despesas, quilometragem, combustív
 
 Na Análise Rápida, alterne entre gráficos de pizza para ganhos e gastos e barras para quilometragem. Toque nas fatias ou na legenda para ver os valores.
 
+No abastecimento, informe os litros e o preço por litro para calcular o total automaticamente. O último preço informado fica salvo no aparelho para os próximos lançamentos, mas pode ser alterado.
+
 ## Publicação
 
 O GitHub Actions publica o site no GitHub Pages automaticamente a cada alteração na branch `main`.

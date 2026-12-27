@@ -335,10 +335,10 @@
                     </div>
 
                     <div id="amountFieldWrapper">
-                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Valor (R$)</label>
+                        <label id="amountFieldLabel" class="block text-xs font-semibold text-slate-400 mb-1.5">Valor (R$)</label>
                         <div class="relative">
                             <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-400">R$</span>
-                            <input type="number" id="entryAmount" step="0.01" min="0.01" required placeholder="0,00" inputmode="decimal" oninput="updatePricePerLiterPreview()"
+                            <input type="number" id="entryAmount" step="0.01" min="0.01" required placeholder="0,00" inputmode="decimal" oninput="handleEntryAmountInput()"
                                 class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl pl-12 pr-4 py-3.5 text-2xl font-extrabold text-white outline-none transition">
                         </div>
                     </div>
@@ -358,18 +358,26 @@
                     </div>
 
                     <div id="fuelLitersWrapper" class="hidden rounded-2xl bg-orange-500/10 border border-orange-500/25 p-3.5 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <label for="entryLiters" class="text-xs font-bold text-orange-300 flex items-center gap-1.5">
-                                <i data-lucide="fuel" class="w-3.5 h-3.5"></i>
-                                Litros abastecidos (opcional)
-                            </label>
-                            <span id="pricePerLiterPreview" class="text-[11px] font-bold text-amber-400 hidden">R$ 0,00 / L</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label for="entryLiters" class="block text-xs font-bold text-orange-300 mb-1.5">Litros abastecidos</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-orange-400">L</span>
+                                    <input type="number" id="entryLiters" step="0.01" min="0.01" placeholder="Ex: 10,5" inputmode="decimal" oninput="handleFuelInputsChanged('liters')"
+                                        class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-xl pl-8 pr-2 py-2.5 text-base font-bold text-white outline-none transition">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="entryFuelPrice" class="block text-xs font-bold text-orange-300 mb-1.5">Preço por litro</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-orange-400">R$</span>
+                                    <input type="number" id="entryFuelPrice" step="0.001" min="0.01" placeholder="Ex: 5,89" inputmode="decimal" oninput="handleFuelInputsChanged('price')"
+                                        class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-xl pl-9 pr-2 py-2.5 text-base font-bold text-white outline-none transition">
+                                </div>
+                            </div>
                         </div>
-                        <div class="relative">
-                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-orange-400">L</span>
-                            <input type="number" id="entryLiters" step="0.01" min="0.01" placeholder="Ex: 10,5" inputmode="decimal" oninput="updatePricePerLiterPreview()"
-                                class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-xl pl-10 pr-4 py-2.5 text-base font-bold text-white outline-none transition">
-                        </div>
+                        <p id="pricePerLiterPreview" class="hidden text-[11px] font-bold text-amber-400 text-right"></p>
+                        <p class="text-[10px] text-slate-400">O preço por litro fica salvo para o próximo abastecimento; você pode alterá-lo.</p>
                     </div>
 
                     <div id="maintenanceSubWrapper" class="hidden rounded-2xl bg-rose-500/10 border border-rose-500/25 p-3.5 space-y-2">
@@ -565,15 +573,19 @@
         const STORAGE_KEY = 'saldomoto_transactions_v1';
         const AVATAR_STORAGE_KEY = 'lukas_profile_avatar_v1';
         const GOAL_STORAGE_KEY = 'lukas_daily_goal_v1';
+        const FUEL_PRICE_STORAGE_KEY = 'lukas_fuel_price_per_liter_v1';
 
         let transactions = [];
         let dailyGoal = 180;
+        let lastFuelPricePerLiter = 0;
         let currentPeriod = 'month';
         let currentTypeFilter = 'all';
         let formType = 'income';
         let selectedCategory = 'Keeta';
         let selectedSubcategory = '';
         let editingId = null;
+        let fuelAmountManuallyEdited = false;
+        let fuelPriceManuallyEdited = false;
         let lastDeletedItem = null;
         let toastTimer = null;
         let analyticsChartInstance = null;
@@ -667,6 +679,16 @@
             const savedGoal = localStorage.getItem(GOAL_STORAGE_KEY);
             if (savedGoal !== null && !Number.isNaN(Number(savedGoal))) {
                 dailyGoal = Number(savedGoal);
+            }
+
+            const savedFuelPrice = Number(localStorage.getItem(FUEL_PRICE_STORAGE_KEY));
+            if (savedFuelPrice > 0) {
+                lastFuelPricePerLiter = savedFuelPrice;
+            } else {
+                const latestFuelEntry = transactions
+                    .filter(t => !String(t.id || '').startsWith('ex') && t.type === 'expense' && t.category === 'Gasolina' && Number(t.amount) > 0 && Number(t.liters) > 0)
+                    .sort((a, b) => b.date.localeCompare(a.date))[0];
+                if (latestFuelEntry) lastFuelPricePerLiter = Number(latestFuelEntry.amount) / Number(latestFuelEntry.liters);
             }
 
             document.querySelectorAll('.period-btn').forEach(btn => {
@@ -1242,15 +1264,18 @@
             document.getElementById('entryAmount').value = '';
             document.getElementById('entryKm').value = '';
             document.getElementById('entryLiters').value = '';
+            document.getElementById('entryFuelPrice').value = lastFuelPricePerLiter > 0 ? lastFuelPricePerLiter.toFixed(3) : '';
             document.getElementById('entryNote').value = '';
             document.getElementById('entryDate').value = getTodayISO();
             selectedSubcategory = '';
+            fuelAmountManuallyEdited = false;
+            fuelPriceManuallyEdited = false;
             setFormType(formType);
             if (presetCategory) {
                 selectedCategory = presetCategory;
                 renderCategoryGrid();
             }
-            updatePricePerLiterPreview();
+            handleFuelInputsChanged('initialize');
             setTimeout(() => {
                 (formType === 'km' ? document.getElementById('entryKm') : document.getElementById('entryAmount')).focus();
             }, 120);
@@ -1272,27 +1297,82 @@
             document.getElementById('entryDate').value = item.date || getTodayISO();
             document.getElementById('entryNote').value = item.note || '';
             renderCategoryGrid();
-            updatePricePerLiterPreview();
+            fuelAmountManuallyEdited = false;
+            fuelPriceManuallyEdited = false;
+            const itemFuelPrice = Number(item.liters) > 0 ? Number(item.amount) / Number(item.liters) : lastFuelPricePerLiter;
+            document.getElementById('entryFuelPrice').value = itemFuelPrice > 0 ? itemFuelPrice.toFixed(3) : '';
+            handleFuelInputsChanged('initialize');
             document.getElementById('submitEntryBtn').textContent = 'Salvar Alterações';
         }
 
         function updatePricePerLiterPreview() {
             const amount = parseFloat(document.getElementById('entryAmount').value) || 0;
             const liters = parseFloat(document.getElementById('entryLiters').value) || 0;
+            const enteredPrice = parseFloat(document.getElementById('entryFuelPrice').value) || 0;
+            const pricePerLiter = enteredPrice > 0 ? enteredPrice : (liters > 0 && amount > 0 ? amount / liters : 0);
             const previewEl = document.getElementById('pricePerLiterPreview');
-            if (amount > 0 && liters > 0) {
-                previewEl.textContent = `${formatCurrency(amount / liters)} / L`;
+            if (pricePerLiter > 0) {
+                const total = amount > 0 ? amount : pricePerLiter * liters;
+                previewEl.textContent = liters > 0
+                    ? `${formatCurrency(pricePerLiter)} / L · Total ${formatCurrency(total)}`
+                    : `${formatCurrency(pricePerLiter)} por litro`;
                 previewEl.classList.remove('hidden');
             } else {
                 previewEl.classList.add('hidden');
             }
         }
 
+        function handleEntryAmountInput() {
+            const isFuelExpense = formType === 'expense' && selectedCategory === 'Gasolina';
+            const amountInput = document.getElementById('entryAmount');
+            const amount = parseFloat(amountInput.value) || 0;
+            const liters = parseFloat(document.getElementById('entryLiters').value) || 0;
+            if (isFuelExpense) {
+                fuelAmountManuallyEdited = amountInput.value !== '';
+                fuelPriceManuallyEdited = false;
+                if (amount > 0 && liters > 0) {
+                    document.getElementById('entryFuelPrice').value = (amount / liters).toFixed(3);
+                } else if (!fuelAmountManuallyEdited && liters > 0) {
+                    const price = parseFloat(document.getElementById('entryFuelPrice').value) || 0;
+                    if (price > 0) amountInput.value = (price * liters).toFixed(2);
+                }
+            }
+            updatePricePerLiterPreview();
+        }
+
+        function handleFuelInputsChanged(source) {
+            const isFuelExpense = formType === 'expense' && selectedCategory === 'Gasolina';
+            const amountInput = document.getElementById('entryAmount');
+            const priceInput = document.getElementById('entryFuelPrice');
+            const amount = parseFloat(amountInput.value) || 0;
+            const liters = parseFloat(document.getElementById('entryLiters').value) || 0;
+            const price = parseFloat(priceInput.value) || 0;
+
+            if (isFuelExpense) {
+                if (source === 'price') fuelPriceManuallyEdited = price > 0;
+                if (source === 'liters' && fuelAmountManuallyEdited && !fuelPriceManuallyEdited && amount > 0 && liters > 0) {
+                    priceInput.value = (amount / liters).toFixed(3);
+                } else if (liters > 0 && price > 0) {
+                    amountInput.value = (price * liters).toFixed(2);
+                    fuelAmountManuallyEdited = false;
+                } else if (source === 'price' && price <= 0 && !fuelAmountManuallyEdited) {
+                    amountInput.value = '';
+                }
+            }
+            updatePricePerLiterPreview();
+        }
+
         function updateConditionalExpenseFields() {
             const fuelWrapper = document.getElementById('fuelLitersWrapper');
             const maintWrapper = document.getElementById('maintenanceSubWrapper');
             const rentHintWrapper = document.getElementById('rentHintWrapper');
-            fuelWrapper.classList.toggle('hidden', !(formType === 'expense' && selectedCategory === 'Gasolina'));
+            const isFuelExpense = formType === 'expense' && selectedCategory === 'Gasolina';
+            fuelWrapper.classList.toggle('hidden', !isFuelExpense);
+            document.getElementById('entryAmount').required = formType !== 'km' && !isFuelExpense;
+            document.getElementById('amountFieldLabel').textContent = isFuelExpense ? 'Valor total do combustível (R$)' : 'Valor (R$)';
+            if (isFuelExpense && !document.getElementById('entryFuelPrice').value && lastFuelPricePerLiter > 0) {
+                document.getElementById('entryFuelPrice').value = lastFuelPricePerLiter.toFixed(3);
+            }
             const showMaint = formType === 'expense' && selectedCategory === 'Manutenção';
             maintWrapper.classList.toggle('hidden', !showMaint);
             if (rentHintWrapper) rentHintWrapper.classList.toggle('hidden', !(formType === 'expense' && selectedCategory === 'Aluguel da Moto'));
@@ -1392,13 +1472,28 @@
             e.preventDefault();
             const amount = formType === 'km' ? 0 : (parseFloat(document.getElementById('entryAmount').value) || 0);
             const km = parseFloat(document.getElementById('entryKm').value) || 0;
-            const liters = (formType === 'expense' && selectedCategory === 'Gasolina') ? (parseFloat(document.getElementById('entryLiters').value) || 0) : 0;
+            const isFuelExpense = formType === 'expense' && selectedCategory === 'Gasolina';
+            const liters = isFuelExpense ? (parseFloat(document.getElementById('entryLiters').value) || 0) : 0;
             const subcategory = (formType === 'expense' && selectedCategory === 'Manutenção') ? selectedSubcategory : '';
             const date = document.getElementById('entryDate').value;
             const note = document.getElementById('entryNote').value.trim();
 
             if (formType === 'km' && km <= 0) return;
-            if (formType !== 'km' && amount <= 0) return;
+            if (formType !== 'km' && amount <= 0) {
+                showToast(isFuelExpense
+                    ? 'Informe o valor total ou os litros e o preço por litro.'
+                    : 'Informe um valor maior que zero.');
+                return;
+            }
+
+            if (isFuelExpense) {
+                const typedPrice = parseFloat(document.getElementById('entryFuelPrice').value) || 0;
+                const pricePerLiter = liters > 0 ? amount / liters : typedPrice;
+                if (pricePerLiter > 0) {
+                    lastFuelPricePerLiter = pricePerLiter;
+                    localStorage.setItem(FUEL_PRICE_STORAGE_KEY, String(lastFuelPricePerLiter));
+                }
+            }
 
             if (editingId) {
                 const idx = transactions.findIndex(t => t.id === editingId);
@@ -1471,6 +1566,7 @@
                 version: 1,
                 exportedAt: new Date().toISOString(),
                 dailyGoal,
+                fuelPricePerLiter: lastFuelPricePerLiter,
                 avatar: localStorage.getItem(AVATAR_STORAGE_KEY) || null,
                 transactions
             };
@@ -1497,6 +1593,10 @@
                     if (typeof data.dailyGoal === 'number') {
                         dailyGoal = data.dailyGoal;
                         localStorage.setItem(GOAL_STORAGE_KEY, String(dailyGoal));
+                    }
+                    if (typeof data.fuelPricePerLiter === 'number' && data.fuelPricePerLiter > 0) {
+                        lastFuelPricePerLiter = data.fuelPricePerLiter;
+                        localStorage.setItem(FUEL_PRICE_STORAGE_KEY, String(lastFuelPricePerLiter));
                     }
                     if (data.avatar) {
                         localStorage.setItem(AVATAR_STORAGE_KEY, data.avatar);
