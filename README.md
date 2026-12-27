@@ -8,6 +8,8 @@ No abastecimento, informe os litros e o preço por litro para calcular o total a
 
 O painel de metas mostra os dias da semana em que a meta diária foi atingida e acompanha o lucro acumulado e a meta do mês.
 
+O consumo da AZ160 é estimado pelos quilômetros lançados usando 31,5 km/L (média de 28–35 km/L). Os litros comprados são usados apenas para calcular o preço médio do combustível, sem distorcer o consumo estimado.
+
 ## Publicação
 
 O GitHub Actions publica o site no GitHub Pages automaticamente a cada alteração na branch `main`.

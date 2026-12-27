@@ -240,14 +240,14 @@
                     </div>
                 </div>
 
-                <!-- Consumo de Combustível (km/L, Litros, Preço Médio/L) -->
+                <!-- Estimativa de consumo pela média informada da moto -->
                 <div class="grid grid-cols-3 gap-2 pt-1">
                     <div class="rounded-xl bg-orange-950/25 border border-orange-500/20 p-2.5 text-center">
-                        <span class="block text-[10px] font-medium text-orange-300/80 leading-tight">Consumo Médio</span>
+                        <span class="block text-[10px] font-medium text-orange-300/80 leading-tight">Média estimada</span>
                         <p id="avgKmPerLiter" class="text-xs font-extrabold text-orange-400 mt-1">-- km/L</p>
                     </div>
                     <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
-                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Total Litros</span>
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Uso estimado</span>
                         <p id="totalLitersValue" class="text-xs font-extrabold text-amber-400 mt-1">0,0 L</p>
                     </div>
                     <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
@@ -259,9 +259,7 @@
                 <p id="kmEmptyHint" class="hidden text-[11px] text-amber-400/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2 text-center">
                     Ainda não há KM lançado neste período. Adicione o KM rodado para ver suas médias por km.
                 </p>
-                <p id="fuelEmptyHint" class="hidden text-[11px] text-orange-300/90 bg-orange-500/10 border border-orange-500/20 rounded-xl px-3 py-2 text-center">
-                    Informe os <strong>Litros abastecidos</strong> em um gasto de Gasolina para calcular seu consumo em km/L.
-                </p>
+                <p id="fuelEstimateHint" class="text-[11px] text-orange-300/90 bg-orange-500/10 border border-orange-500/20 rounded-xl px-3 py-2 text-center"></p>
             </section>
 
             <!-- Abas: Histórico vs Análise Rápida -->
@@ -598,6 +596,8 @@
         const GOAL_STORAGE_KEY = 'lukas_daily_goal_v1';
         const MONTHLY_GOAL_STORAGE_KEY = 'lukas_monthly_goal_v1';
         const FUEL_PRICE_STORAGE_KEY = 'lukas_fuel_price_per_liter_v1';
+        const BIKE_AVERAGE_KM_PER_LITER = 31.5;
+        const BIKE_TANK_CAPACITY_LITERS = 13;
 
         let transactions = [];
         let dailyGoal = 180;
@@ -1034,27 +1034,26 @@
                 kmEmptyHint.classList.remove('hidden');
             }
 
-            // Combustível
+            // Abastecimentos são compras; estimamos consumo a partir da distância percorrida.
             const fuelEntriesWithLiters = list.filter(t => t.type === 'expense' && t.category === 'Gasolina' && (Number(t.liters) || 0) > 0);
-            const totalLitersPeriod = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.liters) || 0), 0);
+            const estimatedLitersUsed = totalKmPeriod / BIKE_AVERAGE_KM_PER_LITER;
+            const totalLitersPurchased = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.liters) || 0), 0);
             const totalFuelSpendWithLiters = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
 
             const avgKmPerLiterEl = document.getElementById('avgKmPerLiter');
             const totalLitersEl = document.getElementById('totalLitersValue');
             const avgPricePerLiterEl = document.getElementById('avgPricePerLiter');
-            const fuelEmptyHint = document.getElementById('fuelEmptyHint');
 
-            totalLitersEl.textContent = formatLiters(totalLitersPeriod);
-            if (totalLitersPeriod > 0) {
-                avgPricePerLiterEl.textContent = formatCurrency(totalFuelSpendWithLiters / totalLitersPeriod);
-                avgKmPerLiterEl.textContent = totalKmPeriod > 0
-                    ? (totalKmPeriod / totalLitersPeriod).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km/L'
-                    : '-- km/L';
-                fuelEmptyHint.classList.add('hidden');
+            totalLitersEl.textContent = formatLiters(estimatedLitersUsed);
+            avgKmPerLiterEl.textContent = totalKmPeriod > 0
+                ? `${BIKE_AVERAGE_KM_PER_LITER.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L`
+                : '-- km/L';
+            document.getElementById('fuelEstimateHint').textContent =
+                `Estimativa pela média informada da AZ160 (${BIKE_AVERAGE_KM_PER_LITER.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L): ${formatLiters(estimatedLitersUsed)} para ${formatKm(totalKmPeriod)}. Tanque de ${formatLiters(BIKE_TANK_CAPACITY_LITERS)}: cerca de ${formatKm(BIKE_AVERAGE_KM_PER_LITER * BIKE_TANK_CAPACITY_LITERS)} cheio. O consumo real varia conforme o uso; abastecimentos ficam separados.`;
+            if (totalLitersPurchased > 0) {
+                avgPricePerLiterEl.textContent = formatCurrency(totalFuelSpendWithLiters / totalLitersPurchased);
             } else {
-                avgKmPerLiterEl.textContent = '-- km/L';
                 avgPricePerLiterEl.textContent = 'R$ 0,00';
-                fuelEmptyHint.classList.remove('hidden');
             }
         }
 
