@@ -6,6 +6,8 @@ Na Análise Rápida, alterne entre gráficos de pizza para ganhos e gastos e bar
 
 No abastecimento, informe os litros e o preço por litro para calcular o total automaticamente. O último preço informado fica salvo no aparelho para os próximos lançamentos, mas pode ser alterado.
 
+O painel de metas mostra os dias da semana em que a meta diária foi atingida e acompanha o lucro acumulado e a meta do mês.
+
 ## Publicação
 
 O GitHub Actions publica o site no GitHub Pages automaticamente a cada alteração na branch `main`.
