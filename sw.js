@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lukas-pro-v12';
+const CACHE_NAME = 'lukas-pro-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -19,11 +19,17 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    (async () => {
+      const keys = await caches.keys();
+      const hadPreviousAppCache = keys.some(key => key.startsWith('lukas-pro-') && key !== CACHE_NAME);
+      await Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)));
+      await self.clients.claim();
+      if (hadPreviousAppCache) {
+        const clients = await self.clients.matchAll({ type: 'window' });
+        await Promise.all(clients.map(client => client.navigate(client.url)));
+      }
+    })()
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
