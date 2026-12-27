@@ -412,15 +412,20 @@
                         <div id="workDayFields" class="hidden space-y-3">
                             <div class="grid grid-cols-2 gap-3">
                                 <label class="space-y-1.5">
-                                    <span class="block text-xs font-semibold text-slate-300">Horas trabalhadas</span>
-                                    <input id="workHoursInput" type="number" min="0" max="24" step="0.25" required inputmode="decimal" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" placeholder="Ex.: 8">
+                                    <span class="block text-xs font-semibold text-slate-300">Hora de início</span>
+                                    <input id="workStartTimeInput" type="time" required class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white [color-scheme:dark]">
                                 </label>
                                 <label class="space-y-1.5">
-                                    <span class="block text-xs font-semibold text-slate-300">Entregas feitas</span>
-                                    <input id="workDeliveriesInput" type="number" min="0" step="1" required inputmode="numeric" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" placeholder="Ex.: 15">
+                                    <span class="block text-xs font-semibold text-slate-300">Hora de término</span>
+                                    <input id="workEndTimeInput" type="time" required class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white [color-scheme:dark]">
                                 </label>
                             </div>
-                            <button id="saveWorkDayBtn" type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Salvar horas e entregas</button>
+                            <p id="workDurationSummary" class="text-[11px] text-sky-300 text-center">Informe o início e o término para calcular a duração.</p>
+                            <label class="block space-y-1.5">
+                                <span class="block text-xs font-semibold text-slate-300">Entregas feitas</span>
+                                <input id="workDeliveriesInput" type="number" min="0" step="1" required inputmode="numeric" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-sm text-white" placeholder="Ex.: 15">
+                            </label>
+                            <button id="saveWorkDayBtn" type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-extrabold transition">Salvar jornada e entregas</button>
                         </div>
                     </form>
                     <p id="workDayHint" class="text-[11px] text-slate-400 text-center">Marque se trabalhou ou se foi folga. Os ganhos vêm dos lançamentos desse dia.</p>
@@ -913,6 +918,8 @@
                 workCalendarMonth = selectedWorkDate.slice(0, 7);
                 renderWorkTab();
             });
+            document.getElementById('workStartTimeInput').addEventListener('input', updateWorkDurationPreview);
+            document.getElementById('workEndTimeInput').addEventListener('input', updateWorkDurationPreview);
             document.getElementById('workDayForm').addEventListener('submit', saveWorkdayDetails);
 
             document.getElementById('entryDate').value = getTodayISO();
@@ -1656,7 +1663,7 @@
             const income = transactions
                 .filter(transaction => transaction.date === selectedWorkDate && transaction.type === 'income')
                 .reduce((sum, transaction) => sum + (Number(transaction.amount) || 0), 0);
-            const hours = Number(record?.hours) || 0;
+            const hours = getWorkdayHours(record);
             const deliveries = Number(record?.deliveries) || 0;
             document.getElementById('workSelectedDate').value = selectedWorkDate;
             document.getElementById('workSelectedDateLabel').textContent = formatDateBR(selectedWorkDate);
@@ -1679,8 +1686,10 @@
             statusEl.className = `px-2.5 py-1 rounded-full text-[10px] font-bold ${statusClass}`;
 
             document.getElementById('workDayFields').classList.toggle('hidden', record?.status !== 'worked');
-            document.getElementById('workHoursInput').value = record?.status === 'worked' ? String(record.hours ?? '') : '';
+            document.getElementById('workStartTimeInput').value = record?.status === 'worked' ? record.startTime || '' : '';
+            document.getElementById('workEndTimeInput').value = record?.status === 'worked' ? record.endTime || '' : '';
             document.getElementById('workDeliveriesInput').value = record?.status === 'worked' ? String(record.deliveries ?? '') : '';
+            updateWorkDurationPreview();
             document.getElementById('markWorkedBtn').disabled = selectedFuture;
             document.getElementById('markWorkedBtn').classList.toggle('opacity-40', selectedFuture);
             document.getElementById('saveWorkDayBtn').disabled = selectedFuture;
@@ -1688,10 +1697,59 @@
             document.getElementById('workDayHint').textContent = record?.status === 'off'
                 ? 'Folga registrada. Os ganhos do dia continuam sendo somados aos lançamentos existentes.'
                 : (record?.status === 'worked'
-                    ? 'Informe o total de horas e entregas do dia. Os ganhos são calculados automaticamente.'
+                    ? 'Informe o início e o término do turno e quantas entregas fez. Os ganhos são calculados automaticamente.'
                     : (selectedFuture
                         ? 'Você pode marcar uma folga planejada; dias futuros não podem ser registrados como trabalhados.'
                         : 'Marque se trabalhou ou se foi folga. Os ganhos vêm dos lançamentos desse dia.'));
+        }
+
+        function calculateWorkHours(startTime, endTime) {
+            if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) return null;
+            const [startHour, startMinute] = startTime.split(':').map(Number);
+            const [endHour, endMinute] = endTime.split(':').map(Number);
+            if (startHour > 23 || endHour > 23 || startMinute > 59 || endMinute > 59) return null;
+            const startMinutes = startHour * 60 + startMinute;
+            const endMinutes = endHour * 60 + endMinute;
+            if (endMinutes <= startMinutes) return null;
+            return (endMinutes - startMinutes) / 60;
+        }
+
+        function getWorkdayHours(record) {
+            if (record?.startTime || record?.endTime) {
+                return calculateWorkHours(record.startTime || '', record.endTime || '') || 0;
+            }
+            return Number(record?.hours) || 0;
+        }
+
+        function formatWorkedDuration(hours) {
+            const totalMinutes = Math.round(hours * 60);
+            const wholeHours = Math.floor(totalMinutes / 60);
+            const remainingMinutes = totalMinutes % 60;
+            return remainingMinutes > 0 ? `${wholeHours} h ${remainingMinutes} min` : `${wholeHours} h`;
+        }
+
+        function updateWorkDurationPreview() {
+            const startTime = document.getElementById('workStartTimeInput').value;
+            const endTime = document.getElementById('workEndTimeInput').value;
+            const summary = document.getElementById('workDurationSummary');
+            if (!startTime && !endTime) {
+                const savedHours = Number(workDays[selectedWorkDate]?.hours) || 0;
+                summary.textContent = savedHours > 0 && !workDays[selectedWorkDate]?.startTime
+                    ? `${formatWorkedDuration(savedHours)} registradas antes; informe os horários para atualizar.`
+                    : 'Informe o início e o término para calcular a duração.';
+                summary.className = 'text-[11px] text-sky-300 text-center';
+                return;
+            }
+            const hours = calculateWorkHours(startTime, endTime);
+            if (hours === null) {
+                summary.textContent = startTime && endTime
+                    ? 'O término precisa ser depois do início no mesmo dia.'
+                    : 'Preencha os dois horários para calcular a duração.';
+                summary.className = `text-[11px] text-center ${startTime && endTime ? 'text-rose-300' : 'text-slate-400'}`;
+                return;
+            }
+            summary.textContent = `Duração do turno: ${formatWorkedDuration(hours)}`;
+            summary.className = 'text-[11px] text-sky-300 text-center';
         }
 
         function markWorkdayWorked() {
@@ -1703,6 +1761,8 @@
             workDays[selectedWorkDate] = {
                 status: 'worked',
                 hours: current?.status === 'worked' ? Number(current.hours) || 0 : 0,
+                startTime: current?.status === 'worked' ? current.startTime || '' : '',
+                endTime: current?.status === 'worked' ? current.endTime || '' : '',
                 deliveries: current?.status === 'worked' ? Number(current.deliveries) || 0 : 0
             };
             saveToStorage();
@@ -1722,16 +1782,18 @@
                 showToast('Não é possível registrar trabalho em um dia futuro.');
                 return;
             }
-            const hours = Number(document.getElementById('workHoursInput').value);
+            const startTime = document.getElementById('workStartTimeInput').value;
+            const endTime = document.getElementById('workEndTimeInput').value;
+            const hours = calculateWorkHours(startTime, endTime);
             const deliveries = Number(document.getElementById('workDeliveriesInput').value);
-            if (!Number.isFinite(hours) || hours < 0 || hours > 24 || !Number.isInteger(deliveries) || deliveries < 0) {
-                showToast('Confira as horas e a quantidade de entregas.');
+            if (hours === null || !Number.isInteger(deliveries) || deliveries < 0) {
+                showToast('Confira o início, o término e a quantidade de entregas.');
                 return;
             }
-            workDays[selectedWorkDate] = { status: 'worked', hours, deliveries };
+            workDays[selectedWorkDate] = { status: 'worked', startTime, endTime, hours, deliveries };
             saveToStorage();
             renderWorkTab();
-            showToast('Horas e entregas salvas!');
+            showToast('Jornada e entregas salvas!');
         }
 
         function renderAnalyticsChart({ labels, values, type, colors, legend, label }) {
