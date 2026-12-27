@@ -231,14 +231,15 @@
                         <p id="avgIncomePerKm" class="text-xs font-extrabold text-emerald-400 mt-1">R$ 0,00 / km</p>
                     </div>
                     <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
-                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Lucro / KM</span>
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Lucro estimado / KM</span>
                         <p id="avgNetPerKm" class="text-xs font-extrabold text-emerald-400 mt-1">R$ 0,00 / km</p>
                     </div>
                     <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
-                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Custo / KM</span>
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Custo estimado / KM</span>
                         <p id="avgCostPerKm" class="text-xs font-extrabold text-rose-400 mt-1">R$ 0,00 / km</p>
                     </div>
                 </div>
+                <p id="costEstimateHint" class="text-[10px] text-slate-500 text-center"></p>
 
                 <!-- Estimativa de consumo pela média informada da moto -->
                 <div class="grid grid-cols-3 gap-2 pt-1">
@@ -1014,6 +1015,20 @@
             document.getElementById('kmWeekValue').textContent = formatKm(kmWeek);
             document.getElementById('kmMonthValue').textContent = formatKm(kmMonth);
 
+            const fuelEntriesWithLiters = list.filter(t => t.type === 'expense' && t.category === 'Gasolina' && (Number(t.liters) || 0) > 0);
+            const totalLitersPurchased = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.liters) || 0), 0);
+            const totalFuelSpendWithLiters = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+            const estimatedLitersUsed = totalKmPeriod / BIKE_AVERAGE_KM_PER_LITER;
+            const fuelPricePerLiter = totalLitersPurchased > 0
+                ? totalFuelSpendWithLiters / totalLitersPurchased
+                : lastFuelPricePerLiter;
+            const estimatedFuelCost = estimatedLitersUsed * fuelPricePerLiter;
+            const expensesWithoutFuel = list
+                .filter(t => t.type === 'expense' && t.category !== 'Gasolina')
+                .reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+            const estimatedOperatingExpenses = expensesWithoutFuel + estimatedFuelCost;
+            const estimatedNet = totalIncome - estimatedOperatingExpenses;
+
             // Correção: Médias por KM (respeitam o filtro selecionado)
             const avgIncomeKmEl = document.getElementById('avgIncomePerKm');
             const avgNetKmEl = document.getElementById('avgNetPerKm');
@@ -1022,9 +1037,9 @@
 
             if (totalKmPeriod > 0) {
                 avgIncomeKmEl.textContent = `${formatCurrency(totalIncome / totalKmPeriod)} / km`;
-                avgNetKmEl.textContent = `${formatCurrency(net / totalKmPeriod)} / km`;
-                avgNetKmEl.className = `text-xs font-extrabold mt-1 ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
-                avgCostKmEl.textContent = `${formatCurrency(totalExpense / totalKmPeriod)} / km`;
+                avgNetKmEl.textContent = `${formatCurrency(estimatedNet / totalKmPeriod)} / km`;
+                avgNetKmEl.className = `text-xs font-extrabold mt-1 ${estimatedNet >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+                avgCostKmEl.textContent = `${formatCurrency(estimatedOperatingExpenses / totalKmPeriod)} / km`;
                 kmEmptyHint.classList.add('hidden');
             } else {
                 avgIncomeKmEl.textContent = 'R$ 0,00 / km';
@@ -1034,11 +1049,9 @@
                 kmEmptyHint.classList.remove('hidden');
             }
 
-            // Abastecimentos são compras; estimamos consumo a partir da distância percorrida.
-            const fuelEntriesWithLiters = list.filter(t => t.type === 'expense' && t.category === 'Gasolina' && (Number(t.liters) || 0) > 0);
-            const estimatedLitersUsed = totalKmPeriod / BIKE_AVERAGE_KM_PER_LITER;
-            const totalLitersPurchased = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.liters) || 0), 0);
-            const totalFuelSpendWithLiters = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+            document.getElementById('costEstimateHint').textContent = fuelPricePerLiter > 0
+                ? `Inclui ${formatCurrency(estimatedFuelCost)} de combustível estimado (${formatLiters(estimatedLitersUsed)} × ${formatCurrency(fuelPricePerLiter)}/L) e outros gastos; abastecimentos não são somados novamente.`
+                : 'Registre o preço por litro de um abastecimento para incluir o combustível estimado no custo por KM.';
 
             const avgKmPerLiterEl = document.getElementById('avgKmPerLiter');
             const totalLitersEl = document.getElementById('totalLitersValue');
@@ -1048,13 +1061,9 @@
             avgKmPerLiterEl.textContent = totalKmPeriod > 0
                 ? `${BIKE_AVERAGE_KM_PER_LITER.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L`
                 : '-- km/L';
+            avgPricePerLiterEl.textContent = fuelPricePerLiter > 0 ? formatCurrency(fuelPricePerLiter) : 'R$ 0,00';
             document.getElementById('fuelEstimateHint').textContent =
                 `Estimativa pela média informada da AZ160 (${BIKE_AVERAGE_KM_PER_LITER.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/L): ${formatLiters(estimatedLitersUsed)} para ${formatKm(totalKmPeriod)}. Tanque de ${formatLiters(BIKE_TANK_CAPACITY_LITERS)}: cerca de ${formatKm(BIKE_AVERAGE_KM_PER_LITER * BIKE_TANK_CAPACITY_LITERS)} cheio. O consumo real varia conforme o uso; abastecimentos ficam separados.`;
-            if (totalLitersPurchased > 0) {
-                avgPricePerLiterEl.textContent = formatCurrency(totalFuelSpendWithLiters / totalLitersPurchased);
-            } else {
-                avgPricePerLiterEl.textContent = 'R$ 0,00';
-            }
         }
 
         function renderWeeklyGoalCalendar(dailyNetByDate, todayStr) {
