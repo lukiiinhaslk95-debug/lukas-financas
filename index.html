@@ -294,9 +294,10 @@
             <!-- 4. Seção: Gráficos / Análise Rápida -->
             <section id="sectionAnalytics" class="hidden space-y-4">
                 <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-4">
-                    <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                    <div class="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
                         <button type="button" data-analytics-metric="income" onclick="setAnalyticsMetric('income')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">Ganhos</button>
                         <button type="button" data-analytics-metric="expense" onclick="setAnalyticsMetric('expense')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">Gastos</button>
+                        <button type="button" data-analytics-metric="comparison" onclick="setAnalyticsMetric('comparison')" class="analytics-metric-btn py-2 rounded-lg text-[10px] font-bold transition">Ganhos x Gastos</button>
                         <button type="button" data-analytics-metric="km" onclick="setAnalyticsMetric('km')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">KM</button>
                     </div>
                     <div class="flex items-center justify-between">
@@ -306,7 +307,7 @@
                     <div class="relative h-64 w-full">
                         <canvas id="analyticsChartCanvas"></canvas>
                     </div>
-                    <p class="text-[11px] text-slate-400 text-center">Toque em uma fatia, barra ou legenda para ver o valor.</p>
+                    <p id="analyticsChartHint" class="text-[11px] text-slate-400 text-center">Toque em uma fatia, barra ou legenda para ver o valor.</p>
                 </div>
             </section>
 
@@ -1225,11 +1226,15 @@
             expenses.forEach(t => { expenseMap[t.category] = (expenseMap[t.category] || 0) + (Number(t.amount) || 0); });
             const incomeLabels = Object.keys(incomeMap).sort((a, b) => incomeMap[b] - incomeMap[a]);
             const expenseLabels = Object.keys(expenseMap).sort((a, b) => expenseMap[b] - expenseMap[a]);
+            const incomeTotal = incomes.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+            const expenseTotal = expenses.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+            const combinedTotal = incomeTotal + expenseTotal;
+            const expenseShare = combinedTotal > 0 ? expenseTotal / combinedTotal * 100 : 0;
 
             const chartDefinitions = {
                 income: {
                     title: 'Ganhos por Aplicativo',
-                    total: formatCurrency(incomes.reduce((sum, t) => sum + (Number(t.amount) || 0), 0)),
+                    total: formatCurrency(incomeTotal),
                     labels: incomeLabels,
                     values: incomeLabels.map(category => incomeMap[category]),
                     colors: incomeLabels.map(category => getAnalyticsCategoryColor('income', category)),
@@ -1239,13 +1244,24 @@
                 },
                 expense: {
                     title: 'Gastos por Categoria',
-                    total: formatCurrency(expenses.reduce((sum, t) => sum + (Number(t.amount) || 0), 0)),
+                    total: formatCurrency(expenseTotal),
                     labels: expenseLabels,
                     values: expenseLabels.map(category => expenseMap[category]),
                     colors: expenseLabels.map(category => getAnalyticsCategoryColor('expense', category)),
                     type: 'doughnut',
                     legend: true,
                     totalColor: 'text-rose-400'
+                },
+                comparison: {
+                    title: 'Ganhos x Gastos',
+                    total: combinedTotal > 0 ? `Gastos: ${expenseShare.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%` : 'Sem dados',
+                    labels: ['Ganhos', 'Gastos'],
+                    values: [incomeTotal, expenseTotal],
+                    colors: ['#34d399', '#fb7185'],
+                    type: 'doughnut',
+                    legend: true,
+                    totalColor: expenseTotal > incomeTotal ? 'text-rose-400' : 'text-emerald-400',
+                    showPercentages: true
                 },
                 km: {
                     title: 'KM Rodado no Período',
@@ -1264,14 +1280,23 @@
             const totalEl = document.getElementById('analyticsChartTotal');
             totalEl.textContent = definition.total;
             totalEl.className = `text-xs font-bold ${definition.totalColor}`;
+            document.getElementById('analyticsChartHint').textContent = definition.showPercentages
+                ? 'Percentual de cada valor sobre a soma de ganhos e gastos. Toque no gráfico para ver os valores.'
+                : 'Toque em uma fatia, barra ou legenda para ver o valor.';
             updateAnalyticsMetricButtonsUI();
+            const chartLabels = hasData && definition.showPercentages
+                ? definition.labels.map((label, index) => {
+                    const share = combinedTotal > 0 ? definition.values[index] / combinedTotal * 100 : 0;
+                    return `${label} (${share.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)`;
+                })
+                : (hasData ? definition.labels : ['Sem dados']);
             analyticsChartInstance = renderAnalyticsChart({
-                labels: hasData ? definition.labels : ['Sem dados'],
+                labels: chartLabels,
                 values: hasData ? definition.values : [0],
                 type: definition.type,
                 colors: definition.colors,
                 legend: definition.legend,
-                label: currentAnalyticsMetric === 'income' ? 'Ganho' : (currentAnalyticsMetric === 'expense' ? 'Gasto' : 'KM rodado')
+                label: currentAnalyticsMetric === 'income' ? 'Ganho' : (currentAnalyticsMetric === 'expense' ? 'Gasto' : (currentAnalyticsMetric === 'comparison' ? 'Valor' : 'KM rodado'))
             });
         }
 
@@ -1306,7 +1331,7 @@
         }
 
         function setAnalyticsMetric(metric) {
-            if (!['income', 'expense', 'km'].includes(metric)) return;
+            if (!['income', 'expense', 'comparison', 'km'].includes(metric)) return;
             currentAnalyticsMetric = metric;
             renderAnalytics();
         }

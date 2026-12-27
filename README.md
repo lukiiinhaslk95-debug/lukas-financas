@@ -2,7 +2,7 @@
 
 App instalável (PWA) para registrar ganhos, despesas, quilometragem, combustível e metas diárias. Os dados são armazenados localmente no aparelho; use o backup JSON nas configurações para transferi-los ou guardá-los.
 
-Na Análise Rápida, alterne entre gráficos de pizza para ganhos e gastos e barras para quilometragem. Toque nas fatias ou na legenda para ver os valores.
+Na Análise Rápida, alterne entre gráficos de pizza para ganhos e gastos, um comparativo de ganhos x gastos em porcentagem e barras para quilometragem. Toque nas fatias ou na legenda para ver os valores.
 
 No abastecimento, informe os litros e o preço por litro para calcular o total automaticamente. O último preço informado fica salvo no aparelho para os próximos lançamentos, mas pode ser alterado.
 
