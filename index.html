@@ -315,6 +315,10 @@
                                 <p id="analyticsDailyKm" class="text-xs font-extrabold text-white mt-1">0,0 km</p>
                             </div>
                         </div>
+                        <div class="space-y-2 pt-1">
+                            <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">O que fiz neste dia</h4>
+                            <div id="analyticsDailyTransactions" class="space-y-2"></div>
+                        </div>
                     </div>
                     <div class="grid grid-cols-4 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
                         <button type="button" data-analytics-metric="income" onclick="setAnalyticsMetric('income')" class="analytics-metric-btn py-2 rounded-lg text-[11px] font-bold transition">Ganhos</button>
@@ -1185,8 +1189,13 @@
                 list = list.filter(t => t.type === currentTypeFilter);
             }
 
+            container.innerHTML = renderTransactionCards(list);
+            lucide.createIcons();
+        }
+
+        function renderTransactionCards(list) {
             if (list.length === 0) {
-                container.innerHTML = `
+                return `
                     <div class="rounded-2xl bg-cardbg border border-cardborder p-8 text-center">
                         <div class="w-12 h-12 rounded-2xl bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
                             <i data-lucide="inbox" class="w-6 h-6"></i>
@@ -1195,11 +1204,9 @@
                         <p class="text-xs text-slate-500 mt-1">Use os botões abaixo para adicionar ganhos, gastos ou KM.</p>
                     </div>
                 `;
-                lucide.createIcons();
-                return;
             }
 
-            container.innerHTML = list.map(t => {
+            return list.map(t => {
                 const meta = getCategoryMeta(t.type, t.category);
                 const isIncome = t.type === 'income';
                 const isKm = t.type === 'km';
@@ -1238,8 +1245,6 @@
                     </div>
                 `;
             }).join('');
-
-            lucide.createIcons();
         }
 
         function renderAnalytics() {
@@ -1277,6 +1282,8 @@
                 document.getElementById('analyticsDailyIncome').textContent = formatCurrency(incomeTotal);
                 document.getElementById('analyticsDailyExpense').textContent = formatCurrency(expenseTotal);
                 document.getElementById('analyticsDailyKm').textContent = formatKm(totalKm);
+                document.getElementById('analyticsDailyTransactions').innerHTML = renderTransactionCards(list);
+                lucide.createIcons();
             }
 
             const chartDefinitions = {
