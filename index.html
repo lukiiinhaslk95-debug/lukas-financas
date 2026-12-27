@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Lukas Pro">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+    <link rel="apple-touch-icon" href="./icon-192.png">
+    <title>Lukas Pro — Controle de Ganhos e Gastos</title>
+    <link rel="stylesheet" href="./tailwind.css">
+    <!-- Dependências locais para funcionamento offline -->
+    <script src="./assets/lucide.min.js"></script>
+    <script src="./assets/chart.umd.js"></script>
+    <style>
+        body {
+            background-color: #0b0f19;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0f19; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up { animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen pb-28 selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <div class="max-w-lg mx-auto min-h-screen flex flex-col bg-slatebg relative">
+
+        <!-- Cabeçalho -->
+        <header class="sticky top-0 z-30 bg-slatebg/90 backdrop-blur-md border-b border-cardborder px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <button type="button" onclick="openProfileModal()" title="Alterar foto de perfil" class="relative group w-10 h-10 rounded-full bg-amber-500/15 border-2 border-amber-500/40 hover:border-amber-400 flex items-center justify-center text-amber-400 overflow-hidden shrink-0 transition active:scale-95 ring-2 ring-slate-800/80 shadow-md">
+                    <img id="headerAvatarImg" src="" alt="Foto de perfil" class="hidden w-full h-full object-cover">
+                    <span id="headerAvatarFallback" class="text-sm font-extrabold tracking-tight">L</span>
+                    <span class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
+                        <i data-lucide="camera" class="w-4 h-4 text-white"></i>
+                    </span>
+                </button>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight leading-none text-white flex items-center gap-1.5">
+                        Lukas <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-400">PRO</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Controle do Entregador</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="installPwaBtn" onclick="installPWA()" title="Instalar no celular" class="hidden px-2.5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold items-center gap-1 hover:bg-amber-400 transition active:scale-95">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                    <span>Instalar</span>
+                </button>
+                <button onclick="exportCSV()" title="Exportar CSV" class="p-2.5 rounded-xl bg-cardbg border border-cardborder text-slate-300 hover:text-emerald-400 hover:border-emerald-500/40 transition active:scale-95">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openSettingsModal()" title="Configurações" class="p-2.5 rounded-xl bg-cardbg border border-cardborder text-slate-300 hover:text-amber-400 hover:border-amber-500/40 transition active:scale-95">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- Conteúdo Principal -->
+        <main class="flex-1 px-4 pt-4 space-y-5">
+
+            <!-- Filtros rápidos de período -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="periodFilters">
+                <button data-period="today" class="period-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-slate-300">
+                    Hoje
+                </button>
+                <button data-period="week" class="period-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-slate-300">
+                    Esta Semana
+                </button>
+                <button data-period="month" class="period-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-amber-500 text-slate-950 border border-amber-400 shadow-lg shadow-amber-500/20">
+                    Este Mês
+                </button>
+                <button data-period="all" class="period-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-slate-300">
+                    Todos
+                </button>
+            </div>
+
+            <!-- 1. Dashboard: Card Principal (Saldo Líquido) -->
+            <section id="balanceCard" class="rounded-3xl p-5 border transition-colors duration-300 bg-gradient-to-br from-emerald-950/60 via-cardbg to-cardbg border-emerald-500/30 shadow-xl shadow-emerald-950/20">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Saldo Líquido</span>
+                        <h2 id="netBalanceValue" class="text-3xl sm:text-4xl font-extrabold tracking-tight mt-1 text-emerald-400">
+                            R$ 0,00
+                        </h2>
+                    </div>
+                    <div id="balanceBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                        <i id="balanceIcon" data-lucide="trending-up" class="w-4 h-4"></i>
+                        <span id="balanceStatusText">No lucro!</span>
+                    </div>
+                </div>
+
+                <!-- Cards Secundários: Ganhos e Gastos -->
+                <div class="grid grid-cols-2 gap-3 mt-5">
+                    <div class="rounded-2xl bg-slate-950/50 border border-slate-800/80 p-3.5">
+                        <div class="flex items-center gap-2 text-emerald-400 text-xs font-medium">
+                            <div class="w-6 h-6 rounded-lg bg-emerald-500/15 flex items-center justify-center">
+                                <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i>
+                            </div>
+                            Ganhos
+                        </div>
+                        <p id="totalIncomeValue" class="text-lg font-extrabold text-white mt-1.5">R$ 0,00</p>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/50 border border-slate-800/80 p-3.5">
+                        <div class="flex items-center gap-2 text-rose-400 text-xs font-medium">
+                            <div class="w-6 h-6 rounded-lg bg-rose-500/15 flex items-center justify-center">
+                                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                            </div>
+                            Gastos
+                        </div>
+                        <p id="totalExpenseValue" class="text-lg font-extrabold text-white mt-1.5">R$ 0,00</p>
+                    </div>
+                </div>
+
+                <!-- Resumo separado: Aluguel da Moto (Semanal) -->
+                <div class="mt-3 rounded-2xl bg-purple-950/30 border border-purple-500/25 p-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <span class="block text-[11px] font-semibold text-purple-300/90 uppercase tracking-wider">Aluguel da Moto</span>
+                            <p id="totalRentValue" class="text-base font-extrabold text-white leading-tight">R$ 0,00</p>
+                        </div>
+                    </div>
+                    <button onclick="openEntryModal('expense', 'Aluguel da Moto')" class="shrink-0 text-[11px] font-bold text-purple-300 hover:text-white bg-purple-500/15 hover:bg-purple-500/25 border border-purple-500/30 px-2.5 py-1.5 rounded-xl transition active:scale-95 flex items-center gap-1">
+                        <i data-lucide="plus" class="w-3 h-3"></i>
+                        Lançar
+                    </button>
+                </div>
+            </section>
+
+            <!-- 1.2 Meta Diária de Lucro -->
+            <section class="rounded-3xl p-4 bg-cardbg border border-cardborder space-y-2.5 shadow-lg">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-amber-500/15 text-amber-400 flex items-center justify-center">
+                            <i data-lucide="target" class="w-3.5 h-3.5"></i>
+                        </span>
+                        Meta Diária de Lucro
+                    </h3>
+                    <button onclick="openGoalModal()" class="text-[11px] font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 transition active:scale-95">
+                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                        Ajustar
+                    </button>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                    <span id="goalTodayText" class="font-bold text-white">Hoje: R$ 0,00</span>
+                    <span id="goalTargetText" class="text-slate-400 font-semibold">Meta: R$ 180,00</span>
+                </div>
+                <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
+                    <div id="goalProgressBar" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+                <p id="goalHintText" class="text-[11px] text-slate-400 text-right font-medium">Faltam R$ 180,00 para bater a meta de hoje.</p>
+            </section>
+
+            <!-- 1.5 Seção dedicada: Quilometragem & Consumo -->
+            <section class="rounded-3xl p-4 bg-cardbg border border-cardborder space-y-3 shadow-lg">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-sky-500/15 text-sky-400 flex items-center justify-center">
+                            <i data-lucide="gauge" class="w-3.5 h-3.5"></i>
+                        </span>
+                        Quilometragem & Consumo
+                    </h3>
+                    <button onclick="openEntryModal('km')" class="text-[11px] font-bold text-sky-400 hover:text-sky-300 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/10 border border-sky-500/20 transition active:scale-95">
+                        <i data-lucide="plus" class="w-3 h-3"></i>
+                        Lançar KM
+                    </button>
+                </div>
+
+                <!-- KM na Semana e KM no Mês -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="rounded-2xl bg-slate-950/60 border border-slate-800/80 p-3">
+                        <span class="text-[11px] font-medium text-slate-400">KM na Semana</span>
+                        <p id="kmWeekValue" class="text-lg font-extrabold text-sky-400 mt-0.5">0,0 km</p>
+                        <span class="text-[10px] text-slate-500">Segunda a Domingo</span>
+                    </div>
+                    <div class="rounded-2xl bg-slate-950/60 border border-slate-800/80 p-3">
+                        <span class="text-[11px] font-medium text-slate-400">KM no Mês</span>
+                        <p id="kmMonthValue" class="text-lg font-extrabold text-indigo-400 mt-0.5">0,0 km</p>
+                        <span class="text-[10px] text-slate-500">Mês atual</span>
+                    </div>
+                </div>
+
+                <!-- Médias por KM (respeitam o filtro selecionado) -->
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Ganho / KM</span>
+                        <p id="avgIncomePerKm" class="text-xs font-extrabold text-emerald-400 mt-1">R$ 0,00 / km</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Lucro / KM</span>
+                        <p id="avgNetPerKm" class="text-xs font-extrabold text-emerald-400 mt-1">R$ 0,00 / km</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Custo / KM</span>
+                        <p id="avgCostPerKm" class="text-xs font-extrabold text-rose-400 mt-1">R$ 0,00 / km</p>
+                    </div>
+                </div>
+
+                <!-- Consumo de Combustível (km/L, Litros, Preço Médio/L) -->
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="rounded-xl bg-orange-950/25 border border-orange-500/20 p-2.5 text-center">
+                        <span class="block text-[10px] font-medium text-orange-300/80 leading-tight">Consumo Médio</span>
+                        <p id="avgKmPerLiter" class="text-xs font-extrabold text-orange-400 mt-1">-- km/L</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Total Litros</span>
+                        <p id="totalLitersValue" class="text-xs font-extrabold text-amber-400 mt-1">0,0 L</p>
+                    </div>
+                    <div class="rounded-xl bg-slate-950/50 border border-slate-800/70 p-2.5 text-center">
+                        <span class="block text-[10px] font-medium text-slate-400 leading-tight">Preço Médio / L</span>
+                        <p id="avgPricePerLiter" class="text-xs font-extrabold text-slate-200 mt-1">R$ 0,00</p>
+                    </div>
+                </div>
+
+                <p id="kmEmptyHint" class="hidden text-[11px] text-amber-400/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2 text-center">
+                    Ainda não há KM lançado neste período. Adicione o KM rodado para ver suas médias por km.
+                </p>
+                <p id="fuelEmptyHint" class="hidden text-[11px] text-orange-300/90 bg-orange-500/10 border border-orange-500/20 rounded-xl px-3 py-2 text-center">
+                    Informe os <strong>Litros abastecidos</strong> em um gasto de Gasolina para calcular seu consumo em km/L.
+                </p>
+            </section>
+
+            <!-- Abas: Histórico vs Análise Rápida -->
+            <div class="grid grid-cols-2 p-1 rounded-2xl bg-cardbg border border-cardborder">
+                <button id="tabHistory" onclick="switchTab('history')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-slate-800 text-white shadow">
+                    <i data-lucide="list" class="w-4 h-4"></i>
+                    Histórico
+                </button>
+                <button id="tabAnalytics" onclick="switchTab('analytics')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200">
+                    <i data-lucide="pie-chart" class="w-4 h-4"></i>
+                    Análise Rápida
+                </button>
+            </div>
+
+            <!-- 3. Seção: Histórico de Lançamentos -->
+            <section id="sectionHistory" class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-slate-200">Lançamentos</h3>
+                    <div class="flex items-center gap-1.5 bg-cardbg border border-cardborder p-1 rounded-xl">
+                        <button data-type-filter="all" class="type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-700 text-white">Todos</button>
+                        <button data-type-filter="income" class="type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-emerald-400">Ganhos</button>
+                        <button data-type-filter="expense" class="type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-rose-400">Gastos</button>
+                        <button data-type-filter="km" class="type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-sky-400">KM</button>
+                    </div>
+                </div>
+
+                <!-- Lista de itens -->
+                <div id="transactionsList" class="space-y-2.5"></div>
+            </section>
+
+            <!-- 4. Seção: Gráficos / Análise Rápida -->
+            <section id="sectionAnalytics" class="hidden space-y-4">
+                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="bar-chart-3" class="w-4 h-4 text-sky-400"></i>
+                            KM Rodado no Período
+                        </h3>
+                        <span id="analyticsKmTotal" class="text-xs font-bold text-sky-400">0,0 km</span>
+                    </div>
+                    <div class="relative h-44 w-full">
+                        <canvas id="kmChartCanvas"></canvas>
+                    </div>
+                </div>
+
+                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="smartphone" class="w-4 h-4 text-emerald-400"></i>
+                            Ganhos por Aplicativo
+                        </h3>
+                        <span id="analyticsIncomeTotal" class="text-xs font-bold text-emerald-400">R$ 0,00</span>
+                    </div>
+                    <div id="incomeBreakdownList" class="space-y-3"></div>
+                </div>
+
+                <div class="rounded-2xl bg-cardbg border border-cardborder p-4 space-y-3.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                            <i data-lucide="wrench" class="w-4 h-4 text-rose-400"></i>
+                            Gastos por Categoria
+                        </h3>
+                        <span id="analyticsExpenseTotal" class="text-xs font-bold text-rose-400">R$ 0,00</span>
+                    </div>
+                    <div id="expenseBreakdownList" class="space-y-3"></div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- Botões Flutuantes -->
+        <div class="fixed bottom-5 left-0 right-0 z-40 flex justify-center pointer-events-none px-4">
+            <div class="w-full max-w-lg flex items-center justify-end gap-2">
+                <button onclick="openEntryModal('income')" class="pointer-events-auto flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-4 py-3.5 rounded-2xl shadow-xl shadow-emerald-500/25 transition transform active:scale-95 text-xs">
+                    <i data-lucide="plus" class="w-4 h-4 stroke-[3]"></i>
+                    <span>Ganho</span>
+                </button>
+                <button onclick="openEntryModal('expense')" class="pointer-events-auto flex items-center gap-1.5 bg-rose-500 hover:bg-rose-400 text-white font-extrabold px-4 py-3.5 rounded-2xl shadow-xl shadow-rose-500/25 transition transform active:scale-95 text-xs">
+                    <i data-lucide="minus" class="w-4 h-4 stroke-[3]"></i>
+                    <span>Gasto</span>
+                </button>
+                <button onclick="openEntryModal('km')" class="pointer-events-auto flex items-center gap-1.5 bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold px-4 py-3.5 rounded-2xl shadow-xl shadow-sky-500/25 transition transform active:scale-95 text-xs">
+                    <i data-lucide="gauge" class="w-4 h-4 stroke-[2.5]"></i>
+                    <span>KM</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Modal: Adicionar / Editar Lançamento -->
+        <div id="entryModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm animate-fade-in">
+            <div class="w-full max-w-lg bg-cardbg border-t sm:border border-cardborder rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl animate-slide-up max-h-[92vh] overflow-y-auto">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 id="entryModalTitle" class="text-lg font-bold text-white">Novo Lançamento</h2>
+                    <button onclick="closeEntryModal()" class="p-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white active:scale-95">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <form id="entryForm" onsubmit="handleSaveEntry(event)" class="space-y-4">
+                    <div class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-950 border border-slate-800">
+                        <button type="button" id="btnTypeIncome" onclick="setFormType('income')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition bg-emerald-500 text-slate-950 shadow">
+                            <i data-lucide="trending-up" class="w-4 h-4"></i>
+                            Ganho
+                        </button>
+                        <button type="button" id="btnTypeExpense" onclick="setFormType('expense')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-white">
+                            <i data-lucide="trending-down" class="w-4 h-4"></i>
+                            Gasto
+                        </button>
+                        <button type="button" id="btnTypeKm" onclick="setFormType('km')" class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-white">
+                            <i data-lucide="gauge" class="w-4 h-4"></i>
+                            KM
+                        </button>
+                    </div>
+
+                    <div id="amountFieldWrapper">
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Valor (R$)</label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-lg font-bold text-slate-400">R$</span>
+                            <input type="number" id="entryAmount" step="0.01" min="0.01" required placeholder="0,00" inputmode="decimal" oninput="updatePricePerLiterPreview()"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl pl-12 pr-4 py-3.5 text-2xl font-extrabold text-white outline-none transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label id="kmFieldLabel" class="block text-xs font-semibold text-slate-400 mb-1.5">KM rodado (opcional)</label>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-sky-400">KM</span>
+                            <input type="number" id="entryKm" step="0.1" min="0.1" placeholder="0,0" inputmode="decimal"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-sky-500 rounded-2xl pl-12 pr-4 py-3 text-lg font-bold text-white outline-none transition">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label id="categoryLabel" class="block text-xs font-semibold text-slate-400 mb-1.5">Qual aplicativo / origem?</label>
+                        <div id="categoryGrid" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+
+                    <div id="fuelLitersWrapper" class="hidden rounded-2xl bg-orange-500/10 border border-orange-500/25 p-3.5 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="entryLiters" class="text-xs font-bold text-orange-300 flex items-center gap-1.5">
+                                <i data-lucide="fuel" class="w-3.5 h-3.5"></i>
+                                Litros abastecidos (opcional)
+                            </label>
+                            <span id="pricePerLiterPreview" class="text-[11px] font-bold text-amber-400 hidden">R$ 0,00 / L</span>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-bold text-orange-400">L</span>
+                            <input type="number" id="entryLiters" step="0.01" min="0.01" placeholder="Ex: 10,5" inputmode="decimal" oninput="updatePricePerLiterPreview()"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-orange-500 rounded-xl pl-10 pr-4 py-2.5 text-base font-bold text-white outline-none transition">
+                        </div>
+                    </div>
+
+                    <div id="maintenanceSubWrapper" class="hidden rounded-2xl bg-rose-500/10 border border-rose-500/25 p-3.5 space-y-2">
+                        <label class="text-xs font-bold text-rose-300 flex items-center gap-1.5">
+                            <i data-lucide="wrench" class="w-3.5 h-3.5"></i>
+                            Subcategoria da manutenção (opcional)
+                        </label>
+                        <div id="maintenanceSubGrid" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+
+                    <div id="rentHintWrapper" class="hidden rounded-2xl bg-purple-500/10 border border-purple-500/25 p-3 text-xs text-purple-200/90 flex items-start gap-2">
+                        <i data-lucide="calendar-clock" class="w-4 h-4 text-purple-400 shrink-0 mt-0.5"></i>
+                        <span>Dica: use o campo <strong>Observação</strong> abaixo para informar o período (ex: <em>Semana 1</em>, <em>Aluguel semanal</em>).</span>
+                    </div>
+
+                    <div>
+                        <label for="entryDate" class="block text-xs font-semibold text-slate-400 mb-1.5">Data</label>
+                        <input type="date" id="entryDate" required
+                            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl px-4 py-3 text-sm font-semibold text-white outline-none transition">
+                    </div>
+
+                    <div>
+                        <label for="entryNote" class="block text-xs font-semibold text-slate-400 mb-1.5">Observação (opcional)</label>
+                        <input type="text" id="entryNote" placeholder="Ex: Semana 1, aluguel semanal, turno noite..."
+                            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl px-4 py-3 text-sm text-white outline-none transition">
+                    </div>
+
+                    <button type="submit" id="submitEntryBtn" class="w-full py-4 rounded-2xl font-extrabold text-base text-slate-950 bg-emerald-500 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition active:scale-95 mt-2">
+                        Salvar Ganho
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal: Meta Diária -->
+        <div id="goalModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
+            <div class="w-full max-w-xs bg-cardbg border border-cardborder rounded-3xl p-5 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="target" class="w-5 h-5 text-amber-400"></i>
+                        Meta Diária de Lucro
+                    </h2>
+                    <button onclick="closeGoalModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <form onsubmit="saveDailyGoal(event)" class="space-y-3">
+                    <div>
+                        <label for="goalInput" class="block text-xs font-semibold text-slate-400 mb-1.5">Quanto quer lucrar por dia (R$)?</label>
+                        <input type="number" id="goalInput" step="1" min="0" required inputmode="decimal"
+                            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl px-4 py-3 text-xl font-extrabold text-white outline-none transition">
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold transition active:scale-95">
+                        Salvar Meta
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal de Configurações & Backup -->
+        <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
+            <div class="w-full max-w-sm bg-cardbg border border-cardborder rounded-3xl p-5 shadow-2xl space-y-4">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="settings" class="w-5 h-5 text-amber-400"></i>
+                        Configurações & Dados
+                    </h2>
+                    <button onclick="closeSettingsModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Seus dados são salvos automaticamente neste aparelho. Use o <strong>Backup JSON</strong> para guardar ou transferir todo o histórico (incluindo sua meta e foto de perfil) para outro celular.
+                </p>
+
+                <input type="file" id="jsonImportInput" accept="application/json" class="hidden" onchange="importJSON(event)">
+
+                <div class="space-y-2.5">
+                    <button onclick="closeSettingsModal(); openProfileModal();" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-sky-400 text-sm font-semibold transition active:scale-95">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        Foto de Perfil
+                    </button>
+                    <button onclick="exportJSON(); closeSettingsModal();" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-sm font-semibold transition active:scale-95">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        Fazer Backup (JSON)
+                    </button>
+                    <button onclick="document.getElementById('jsonImportInput').click()" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-indigo-300 text-sm font-semibold transition active:scale-95">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        Restaurar Backup (JSON)
+                    </button>
+                    <button onclick="exportCSV(); closeSettingsModal();" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold transition active:scale-95">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+                        Exportar Planilha (CSV)
+                    </button>
+                    <button onclick="loadSampleData(); closeSettingsModal();" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-amber-400 text-sm font-semibold transition active:scale-95">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        Restaurar Dados de Exemplo
+                    </button>
+                    <button onclick="requestClearAll()" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-sm font-bold transition active:scale-95">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        Limpar Todos os Dados
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: Foto de Perfil -->
+        <div id="profileModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-fade-in">
+            <div class="w-full max-w-xs bg-cardbg border border-cardborder rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i data-lucide="user-circle" class="w-5 h-5 text-amber-400"></i>
+                        Foto de Perfil
+                    </h2>
+                    <button type="button" onclick="closeProfileModal()" class="p-1.5 rounded-xl bg-slate-800 text-slate-300 hover:text-white active:scale-95">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex justify-center py-2">
+                    <div class="w-24 h-24 rounded-full bg-amber-500/15 border-2 border-amber-500/40 ring-4 ring-slate-800/80 overflow-hidden flex items-center justify-center text-amber-400 shadow-lg">
+                        <img id="modalAvatarImg" src="" alt="Preview da foto" class="hidden w-full h-full object-cover">
+                        <span id="modalAvatarFallback" class="text-3xl font-extrabold">L</span>
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-400">Escolha uma foto do seu celular ou computador. Ela será ajustada e salva automaticamente.</p>
+
+                <input type="file" id="avatarFileInput" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)">
+
+                <div class="space-y-2.5 pt-1">
+                    <button type="button" onclick="document.getElementById('avatarFileInput').click()" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold transition active:scale-95 shadow-lg shadow-amber-500/20">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        Escolher Foto
+                    </button>
+                    <button type="button" id="removeAvatarBtn" onclick="removeAvatar()" class="hidden w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-xs font-bold transition active:scale-95">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        Remover Foto
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Confirmação -->
+        <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+            <div class="w-full max-w-xs bg-cardbg border border-cardborder rounded-3xl p-5 text-center space-y-4 shadow-2xl">
+                <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Tem certeza?</h3>
+                    <p id="confirmMessage" class="text-xs text-slate-400 mt-1">Essa ação apagará todos os lançamentos salvos.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="closeConfirmModal()" class="py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">Cancelar</button>
+                    <button id="confirmActionBtn" class="py-2.5 rounded-xl bg-rose-500 text-white text-xs font-bold">Apagar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast -->
+        <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-800 border border-slate-700 text-white px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-semibold whitespace-nowrap">
+            <span id="toastMessage">Lançamento salvo!</span>
+            <button id="toastUndoBtn" class="hidden text-amber-400 font-bold hover:underline">Desfazer</button>
+        </div>
+
+    </div>
+
+    <script>
+        const CATEGORIES = {
+            income: [
+                { id: 'Keeta', label: 'Keeta', icon: 'zap', color: 'text-amber-400', bg: 'bg-amber-500/15', bar: 'bg-amber-400' },
+                { id: '99Food', label: '99Food', icon: 'utensils', color: 'text-yellow-400', bg: 'bg-yellow-500/15', bar: 'bg-yellow-400' },
+                { id: '99Moto / Uber Moto', label: '99Moto / Uber', icon: 'bike', color: 'text-sky-400', bg: 'bg-sky-500/15', bar: 'bg-sky-400' },
+                { id: 'iFood', label: 'iFood', icon: 'shopping-bag', color: 'text-rose-400', bg: 'bg-rose-500/15', bar: 'bg-rose-400' },
+                { id: 'Particular / Outros', label: 'Particular / Outros', icon: 'wallet', color: 'text-emerald-400', bg: 'bg-emerald-500/15', bar: 'bg-emerald-400' }
+            ],
+            expense: [
+                { id: 'Gasolina', label: 'Gasolina / Combustível', icon: 'fuel', color: 'text-orange-400', bg: 'bg-orange-500/15', bar: 'bg-orange-400' },
+                { id: 'Manutenção', label: 'Manutenção da Moto', icon: 'wrench', color: 'text-rose-400', bg: 'bg-rose-500/15', bar: 'bg-rose-400' },
+                { id: 'Aluguel da Moto', label: 'Aluguel da Moto', icon: 'calendar-clock', color: 'text-purple-400', bg: 'bg-purple-500/15', bar: 'bg-purple-400' },
+                { id: 'Alimentação', label: 'Alimentação / Água', icon: 'coffee', color: 'text-cyan-400', bg: 'bg-cyan-500/15', bar: 'bg-cyan-400' },
+                { id: 'Outros gastos', label: 'Outros gastos', icon: 'receipt', color: 'text-slate-300', bg: 'bg-slate-700/50', bar: 'bg-slate-400' }
+            ],
+            km: [
+                { id: 'KM do Dia', label: 'KM do Dia / Turno', icon: 'gauge', color: 'text-sky-400', bg: 'bg-sky-500/15', bar: 'bg-sky-400' },
+                { id: 'Odômetro', label: 'Fechamento Odômetro', icon: 'route', color: 'text-indigo-400', bg: 'bg-indigo-500/15', bar: 'bg-indigo-400' }
+            ]
+        };
+
+        const MAINTENANCE_SUBCATEGORIES = ['Óleo', 'Pneu', 'Relação', 'Freio', 'Elétrica', 'Outros'];
+        const STORAGE_KEY = 'saldomoto_transactions_v1';
+        const AVATAR_STORAGE_KEY = 'lukas_profile_avatar_v1';
+        const GOAL_STORAGE_KEY = 'lukas_daily_goal_v1';
+
+        let transactions = [];
+        let dailyGoal = 180;
+        let currentPeriod = 'month';
+        let currentTypeFilter = 'all';
+        let formType = 'income';
+        let selectedCategory = 'Keeta';
+        let selectedSubcategory = '';
+        let editingId = null;
+        let lastDeletedItem = null;
+        let toastTimer = null;
+        let kmChartInstance = null;
+        let deferredPrompt = null;
+
+        // PWA Install prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            const btn = document.getElementById('installPwaBtn');
+            if (btn) {
+                btn.classList.remove('hidden');
+                btn.classList.add('flex');
+            }
+        });
+
+        async function installPWA() {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            const btn = document.getElementById('installPwaBtn');
+            if (btn) {
+                btn.classList.add('hidden');
+                btn.classList.remove('flex');
+            }
+        }
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+
+        function toLocalISO(d) {
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function getTodayISO() {
+            return toLocalISO(new Date());
+        }
+
+        // Segunda-feira da semana atual (semana civil)
+        function getStartOfWeekISO() {
+            const d = new Date();
+            d.setHours(12, 0, 0, 0);
+            const day = (d.getDay() + 6) % 7; // Segunda = 0, Domingo = 6
+            d.setDate(d.getDate() - day);
+            return toLocalISO(d);
+        }
+
+        function getEndOfWeekISO() {
+            const d = new Date(getStartOfWeekISO() + 'T12:00:00');
+            d.setDate(d.getDate() + 6);
+            return toLocalISO(d);
+        }
+
+        function formatLiters(val) {
+            const num = Number(val) || 0;
+            return num.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 2 }) + ' L';
+        }
+
+        function formatDateBR(isoDate) {
+            if (!isoDate) return '';
+            const [y, m, d] = isoDate.split('-');
+            if (isoDate === getTodayISO()) return 'Hoje';
+            return `${d}/${m}/${y}`;
+        }
+
+        function formatCurrency(val) {
+            return (Number(val) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        }
+
+        function formatKm(val) {
+            const num = Number(val) || 0;
+            return num.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km';
+        }
+
+        function init() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try { transactions = JSON.parse(saved); } catch { transactions = []; }
+            } else {
+                loadSampleData(false);
+            }
+
+            const savedGoal = localStorage.getItem(GOAL_STORAGE_KEY);
+            if (savedGoal !== null && !Number.isNaN(Number(savedGoal))) {
+                dailyGoal = Number(savedGoal);
+            }
+
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentPeriod = btn.dataset.period;
+                    updatePeriodButtonsUI();
+                    renderAll();
+                });
+            });
+
+            document.querySelectorAll('.type-filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    currentTypeFilter = btn.dataset.typeFilter;
+                    updateTypeFilterButtonsUI();
+                    renderHistory();
+                });
+            });
+
+            document.getElementById('entryDate').value = getTodayISO();
+            loadProfileAvatar();
+            renderAll();
+            lucide.createIcons();
+        }
+
+        function loadProfileAvatar() {
+            applyAvatarUI(localStorage.getItem(AVATAR_STORAGE_KEY));
+        }
+
+        function applyAvatarUI(dataUrl) {
+            const headerImg = document.getElementById('headerAvatarImg');
+            const headerFallback = document.getElementById('headerAvatarFallback');
+            const modalImg = document.getElementById('modalAvatarImg');
+            const modalFallback = document.getElementById('modalAvatarFallback');
+            const removeBtn = document.getElementById('removeAvatarBtn');
+
+            if (dataUrl) {
+                headerImg.src = dataUrl; headerImg.classList.remove('hidden'); headerFallback.classList.add('hidden');
+                modalImg.src = dataUrl; modalImg.classList.remove('hidden'); modalFallback.classList.add('hidden');
+                if (removeBtn) removeBtn.classList.remove('hidden');
+            } else {
+                headerImg.src = ''; headerImg.classList.add('hidden'); headerFallback.classList.remove('hidden');
+                modalImg.src = ''; modalImg.classList.add('hidden'); modalFallback.classList.remove('hidden');
+                if (removeBtn) removeBtn.classList.add('hidden');
+            }
+        }
+
+        function openProfileModal() {
+            document.getElementById('profileModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeProfileModal() {
+            document.getElementById('profileModal').classList.add('hidden');
+        }
+
+        function handleAvatarUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const maxSize = 200;
+                    const side = Math.min(img.width, img.height);
+                    const sx = (img.width - side) / 2;
+                    const sy = (img.height - side) / 2;
+                    const targetSize = Math.min(side, maxSize);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetSize;
+                    canvas.height = targetSize;
+                    canvas.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.82);
+                    try {
+                        localStorage.setItem(AVATAR_STORAGE_KEY, compressed);
+                        applyAvatarUI(compressed);
+                        showToast('Foto de perfil atualizada!');
+                        closeProfileModal();
+                    } catch {
+                        showToast('Erro ao salvar a foto. Tente uma imagem menor.');
+                    }
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+            event.target.value = '';
+        }
+
+        function removeAvatar() {
+            localStorage.removeItem(AVATAR_STORAGE_KEY);
+            applyAvatarUI(null);
+            showToast('Foto de perfil removida.');
+            closeProfileModal();
+        }
+
+        function openGoalModal() {
+            document.getElementById('goalInput').value = dailyGoal;
+            document.getElementById('goalModal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('goalInput').focus(), 100);
+        }
+
+        function closeGoalModal() {
+            document.getElementById('goalModal').classList.add('hidden');
+        }
+
+        function saveDailyGoal(e) {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('goalInput').value);
+            if (!Number.isNaN(val) && val >= 0) {
+                dailyGoal = val;
+                localStorage.setItem(GOAL_STORAGE_KEY, String(dailyGoal));
+                closeGoalModal();
+                renderDashboard();
+                showToast('Meta diária atualizada!');
+            }
+        }
+
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+        }
+
+        function loadSampleData(showMsg = true) {
+            const today = new Date();
+            const isoDaysAgo = (days) => {
+                const d = new Date(today);
+                d.setDate(d.getDate() - days);
+                return toLocalISO(d);
+            };
+            transactions = [
+                { id: 'ex1', type: 'income', category: 'Keeta', amount: 145.50, km: 68.5, date: isoDaysAgo(0), note: 'Turno almoço e jantar' },
+                { id: 'ex2', type: 'income', category: '99Food', amount: 88.00, km: 34.0, date: isoDaysAgo(0), note: 'Corridas da tarde' },
+                { id: 'ex3', type: 'expense', category: 'Gasolina', amount: 45.00, km: 0, liters: 7.5, date: isoDaysAgo(0), note: 'Enchi o tanque' },
+                { id: 'ex4', type: 'income', category: 'iFood', amount: 112.40, km: 52.0, date: isoDaysAgo(1), note: 'Turno noite' },
+                { id: 'ex5', type: 'expense', category: 'Alimentação', amount: 18.00, km: 0, date: isoDaysAgo(1), note: 'Salgado e água' },
+                { id: 'ex6', type: 'expense', category: 'Manutenção', subcategory: 'Óleo', amount: 38.00, km: 0, date: isoDaysAgo(2), note: 'Troca de óleo Mobil' },
+                { id: 'ex7', type: 'income', category: '99Moto / Uber Moto', amount: 76.00, km: 41.5, date: isoDaysAgo(2), note: 'Passageiros manhã' }
+            ];
+            saveToStorage();
+            renderAll();
+            if (showMsg) showToast('Dados de exemplo restaurados!');
+        }
+
+        function updatePeriodButtonsUI() {
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                const isActive = btn.dataset.period === currentPeriod;
+                btn.className = isActive
+                    ? 'period-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-amber-500 text-slate-950 border border-amber-400 shadow-lg shadow-amber-500/20'
+                    : 'period-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-slate-300';
+            });
+        }
+
+        function updateTypeFilterButtonsUI() {
+            document.querySelectorAll('.type-filter-btn').forEach(btn => {
+                const isActive = btn.dataset.typeFilter === currentTypeFilter;
+                btn.className = isActive
+                    ? 'type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-700 text-white'
+                    : 'type-filter-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-400 hover:text-white';
+            });
+        }
+
+        function renderAll() {
+            renderDashboard();
+            renderHistory();
+            renderAnalytics();
+            lucide.createIcons();
+        }
+
+        function getFilteredTransactionsByPeriod() {
+            const now = new Date();
+            const todayStr = getTodayISO();
+            const weekStart = getStartOfWeekISO();
+            const weekEnd = getEndOfWeekISO();
+
+            return transactions.filter(t => {
+                if (currentPeriod === 'all') return true;
+                if (currentPeriod === 'today') return t.date === todayStr;
+                if (currentPeriod === 'week') {
+                    return t.date >= weekStart && t.date <= weekEnd;
+                }
+                if (currentPeriod === 'month') {
+                    const tDate = new Date(t.date + 'T12:00:00');
+                    return tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear();
+                }
+                return true;
+            });
+        }
+
+        function renderDashboard() {
+            const list = getFilteredTransactionsByPeriod();
+            const totalIncome = list.filter(t => t.type === 'income').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+            const totalExpense = list.filter(t => t.type === 'expense').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+            const totalRent = list.filter(t => t.type === 'expense' && t.category === 'Aluguel da Moto').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+            const totalKmPeriod = list.reduce((acc, t) => acc + (Number(t.km) || 0), 0);
+            const net = totalIncome - totalExpense;
+
+            // Correção: declaração de balanceValEl
+            const balanceValEl = document.getElementById('netBalanceValue');
+            const cardEl = document.getElementById('balanceCard');
+            const badgeEl = document.getElementById('balanceBadge');
+            const statusTextEl = document.getElementById('balanceStatusText');
+            const iconEl = document.getElementById('balanceIcon');
+
+            document.getElementById('totalIncomeValue').textContent = formatCurrency(totalIncome);
+            document.getElementById('totalExpenseValue').textContent = formatCurrency(totalExpense);
+            document.getElementById('totalRentValue').textContent = formatCurrency(totalRent);
+            balanceValEl.textContent = formatCurrency(net);
+
+            if (net >= 0) {
+                balanceValEl.className = 'text-3xl sm:text-4xl font-extrabold tracking-tight mt-1 text-emerald-400';
+                cardEl.className = 'rounded-3xl p-5 border transition-colors duration-300 bg-gradient-to-br from-emerald-950/60 via-cardbg to-cardbg border-emerald-500/30 shadow-xl shadow-emerald-950/20';
+                badgeEl.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                statusTextEl.textContent = net === 0 ? 'Zerado' : 'No lucro!';
+                iconEl.setAttribute('data-lucide', 'trending-up');
+            } else {
+                balanceValEl.className = 'text-3xl sm:text-4xl font-extrabold tracking-tight mt-1 text-rose-400';
+                cardEl.className = 'rounded-3xl p-5 border transition-colors duration-300 bg-gradient-to-br from-rose-950/60 via-cardbg to-cardbg border-rose-500/30 shadow-xl shadow-rose-950/20';
+                badgeEl.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+                statusTextEl.textContent = 'No prejuízo';
+                iconEl.setAttribute('data-lucide', 'trending-down');
+            }
+
+            // Meta diária de lucro
+            const todayStr = getTodayISO();
+            const todayList = transactions.filter(t => t.date === todayStr);
+            const todayNet = todayList.reduce((acc, t) => acc + (t.type === 'income' ? (Number(t.amount) || 0) : (t.type === 'expense' ? -(Number(t.amount) || 0) : 0)), 0);
+            const pct = dailyGoal > 0 ? Math.min(100, Math.max(0, (todayNet / dailyGoal) * 100)) : 0;
+            document.getElementById('goalTodayText').textContent = `Hoje: ${formatCurrency(todayNet)}`;
+            document.getElementById('goalTargetText').textContent = `Meta: ${formatCurrency(dailyGoal)}`;
+            const goalBar = document.getElementById('goalProgressBar');
+            goalBar.style.width = `${pct}%`;
+            goalBar.className = `h-full rounded-full transition-all duration-500 ${todayNet >= dailyGoal && dailyGoal > 0 ? 'bg-emerald-400' : 'bg-amber-400'}`;
+            const goalHint = document.getElementById('goalHintText');
+            if (dailyGoal <= 0) {
+                goalHint.textContent = 'Defina uma meta diária para acompanhar seu progresso.';
+            } else if (todayNet >= dailyGoal) {
+                goalHint.textContent = `Meta batida! Lucro acima da meta em ${formatCurrency(todayNet - dailyGoal)}.`;
+            } else {
+                goalHint.textContent = `Faltam ${formatCurrency(dailyGoal - todayNet)} para bater a meta de hoje.`;
+            }
+
+            // Correção: KM da Semana (segunda a domingo) e KM do Mês
+            const weekStart = getStartOfWeekISO();
+            const weekEnd = getEndOfWeekISO();
+            const now = new Date();
+            const kmWeek = transactions
+                .filter(t => t.date >= weekStart && t.date <= weekEnd)
+                .reduce((acc, t) => acc + (Number(t.km) || 0), 0);
+            const kmMonth = transactions
+                .filter(t => {
+                    const d = new Date(t.date + 'T12:00:00');
+                    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+                })
+                .reduce((acc, t) => acc + (Number(t.km) || 0), 0);
+
+            document.getElementById('kmWeekValue').textContent = formatKm(kmWeek);
+            document.getElementById('kmMonthValue').textContent = formatKm(kmMonth);
+
+            // Correção: Médias por KM (respeitam o filtro selecionado)
+            const avgIncomeKmEl = document.getElementById('avgIncomePerKm');
+            const avgNetKmEl = document.getElementById('avgNetPerKm');
+            const avgCostKmEl = document.getElementById('avgCostPerKm');
+            const kmEmptyHint = document.getElementById('kmEmptyHint');
+
+            if (totalKmPeriod > 0) {
+                avgIncomeKmEl.textContent = `${formatCurrency(totalIncome / totalKmPeriod)} / km`;
+                avgNetKmEl.textContent = `${formatCurrency(net / totalKmPeriod)} / km`;
+                avgNetKmEl.className = `text-xs font-extrabold mt-1 ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+                avgCostKmEl.textContent = `${formatCurrency(totalExpense / totalKmPeriod)} / km`;
+                kmEmptyHint.classList.add('hidden');
+            } else {
+                avgIncomeKmEl.textContent = 'R$ 0,00 / km';
+                avgNetKmEl.textContent = 'R$ 0,00 / km';
+                avgNetKmEl.className = 'text-xs font-extrabold text-slate-400 mt-1';
+                avgCostKmEl.textContent = 'R$ 0,00 / km';
+                kmEmptyHint.classList.remove('hidden');
+            }
+
+            // Combustível
+            const fuelEntriesWithLiters = list.filter(t => t.type === 'expense' && t.category === 'Gasolina' && (Number(t.liters) || 0) > 0);
+            const totalLitersPeriod = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.liters) || 0), 0);
+            const totalFuelSpendWithLiters = fuelEntriesWithLiters.reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+
+            const avgKmPerLiterEl = document.getElementById('avgKmPerLiter');
+            const totalLitersEl = document.getElementById('totalLitersValue');
+            const avgPricePerLiterEl = document.getElementById('avgPricePerLiter');
+            const fuelEmptyHint = document.getElementById('fuelEmptyHint');
+
+            totalLitersEl.textContent = formatLiters(totalLitersPeriod);
+            if (totalLitersPeriod > 0) {
+                avgPricePerLiterEl.textContent = formatCurrency(totalFuelSpendWithLiters / totalLitersPeriod);
+                avgKmPerLiterEl.textContent = totalKmPeriod > 0
+                    ? (totalKmPeriod / totalLitersPeriod).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km/L'
+                    : '-- km/L';
+                fuelEmptyHint.classList.add('hidden');
+            } else {
+                avgKmPerLiterEl.textContent = '-- km/L';
+                avgPricePerLiterEl.textContent = 'R$ 0,00';
+                fuelEmptyHint.classList.remove('hidden');
+            }
+        }
+
+        function getCategoryMeta(type, categoryId) {
+            const list = CATEGORIES[type] || [];
+            return list.find(c => c.id === categoryId) || {
+                label: categoryId,
+                icon: type === 'income' ? 'plus-circle' : (type === 'km' ? 'gauge' : 'minus-circle'),
+                color: type === 'income' ? 'text-emerald-400' : (type === 'km' ? 'text-sky-400' : 'text-rose-400'),
+                bg: type === 'income' ? 'bg-emerald-500/15' : (type === 'km' ? 'bg-sky-500/15' : 'bg-rose-500/15'),
+                bar: type === 'income' ? 'bg-emerald-400' : (type === 'km' ? 'bg-sky-400' : 'bg-rose-400')
+            };
+        }
+
+        function renderHistory() {
+            const container = document.getElementById('transactionsList');
+            let list = getFilteredTransactionsByPeriod();
+
+            if (currentTypeFilter !== 'all') {
+                list = list.filter(t => t.type === currentTypeFilter);
+            }
+
+            if (list.length === 0) {
+                container.innerHTML = `
+                    <div class="rounded-2xl bg-cardbg border border-cardborder p-8 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-800 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="inbox" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-300">Nenhum lançamento encontrado</p>
+                        <p class="text-xs text-slate-500 mt-1">Use os botões abaixo para adicionar ganhos, gastos ou KM.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = list.map(t => {
+                const meta = getCategoryMeta(t.type, t.category);
+                const isIncome = t.type === 'income';
+                const isKm = t.type === 'km';
+                const sign = isIncome ? '+' : (isKm ? '' : '-');
+                const valueColor = isIncome ? 'text-emerald-400' : (isKm ? 'text-sky-400' : 'text-rose-400');
+                const rightText = isKm ? formatKm(t.km) : `${sign} ${formatCurrency(t.amount || 0)}`;
+                const kmBadge = (!isKm && t.km > 0)
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-400 text-[10px] font-bold ml-1.5">${formatKm(t.km)}</span>` : '';
+                const litersVal = Number(t.liters) || 0;
+                const litersBadge = (t.type === 'expense' && t.category === 'Gasolina' && litersVal > 0)
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-orange-500/15 text-orange-400 text-[10px] font-bold ml-1.5">${formatLiters(litersVal)} • ${formatCurrency((t.amount || 0) / litersVal)}/L</span>` : '';
+                const subcatBadge = (t.type === 'expense' && t.category === 'Manutenção' && t.subcategory)
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-300 text-[10px] font-bold ml-1.5">${t.subcategory}</span>` : '';
+
+                return `
+                    <div class="rounded-2xl bg-cardbg border border-cardborder p-3.5 flex items-center justify-between gap-3 hover:border-slate-700 transition">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-11 h-11 rounded-2xl ${meta.bg} ${meta.color} flex items-center justify-center shrink-0">
+                                <i data-lucide="${meta.icon}" class="w-5 h-5"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-bold text-white flex items-center flex-wrap gap-y-0.5">${t.category}${subcatBadge}${litersBadge}${kmBadge}</p>
+                                <p class="text-xs text-slate-400 truncate">${t.note ? t.note + ' • ' : ''}${formatDateBR(t.date)}</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-1 shrink-0">
+                            <span class="text-sm font-extrabold ${valueColor} mr-1">${rightText}</span>
+                            <button onclick="openEditModal('${t.id}')" title="Editar" class="p-2 rounded-xl text-slate-500 hover:text-amber-400 hover:bg-amber-500/10 transition active:scale-90">
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button onclick="deleteEntry('${t.id}')" title="Excluir" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition active:scale-90">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderAnalytics() {
+            const list = getFilteredTransactionsByPeriod();
+            const totalKm = list.reduce((a, b) => a + (Number(b.km) || 0), 0);
+            document.getElementById('analyticsKmTotal').textContent = formatKm(totalKm);
+            const kmByDate = {};
+            list.forEach(t => {
+                const kmVal = Number(t.km) || 0;
+                if (kmVal > 0) kmByDate[t.date] = (kmByDate[t.date] || 0) + kmVal;
+            });
+            const sortedDates = Object.keys(kmByDate).sort();
+            const labels = sortedDates.length > 0 ? sortedDates.map(d => formatDateBR(d)) : ['Sem dados'];
+            const values = sortedDates.length > 0 ? sortedDates.map(d => Number(kmByDate[d].toFixed(1))) : [0];
+
+            const canvas = document.getElementById('kmChartCanvas');
+            if (canvas && typeof Chart !== 'undefined') {
+                if (kmChartInstance) kmChartInstance.destroy();
+                kmChartInstance = new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels,
+                        datasets: [{
+                            label: 'KM rodado',
+                            data: values,
+                            backgroundColor: 'rgba(56, 189, 248, 0.7)',
+                            borderColor: 'rgba(56, 189, 248, 1)',
+                            borderWidth: 1,
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { display: false } },
+                            y: { beginAtZero: true, ticks: { color: '#94a3b8', font: { size: 10 } }, grid: { color: 'rgba(51, 65, 85, 0.35)' } }
+                        }
+                    }
+                });
+            }
+
+            const incomes = list.filter(t => t.type === 'income');
+            const totalIncome = incomes.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+            document.getElementById('analyticsIncomeTotal').textContent = formatCurrency(totalIncome);
+            const incomeMap = {};
+            incomes.forEach(t => { incomeMap[t.category] = (incomeMap[t.category] || 0) + (Number(t.amount) || 0); });
+            const incomeContainer = document.getElementById('incomeBreakdownList');
+            if (totalIncome === 0) {
+                incomeContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-3">Sem ganhos neste período.</p>`;
+            } else {
+                incomeContainer.innerHTML = Object.entries(incomeMap).sort((a, b) => b[1] - a[1]).map(([cat, val]) => {
+                    const meta = getCategoryMeta('income', cat);
+                    const pct = Math.round((val / totalIncome) * 100);
+                    return `
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-200 flex items-center gap-2"><i data-lucide="${meta.icon}" class="w-3.5 h-3.5 ${meta.color}"></i>${cat}</span>
+                                <span class="font-bold text-white">${formatCurrency(val)} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                                <div class="h-full ${meta.bar} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                            </div>
+                        </div>`;
+                }).join('');
+            }
+
+            const expenses = list.filter(t => t.type === 'expense');
+            const totalExpense = expenses.reduce((a, b) => a + (Number(b.amount) || 0), 0);
+            document.getElementById('analyticsExpenseTotal').textContent = formatCurrency(totalExpense);
+            const expenseMap = {};
+            expenses.forEach(t => { expenseMap[t.category] = (expenseMap[t.category] || 0) + (Number(t.amount) || 0); });
+            const expenseContainer = document.getElementById('expenseBreakdownList');
+            if (totalExpense === 0) {
+                expenseContainer.innerHTML = `<p class="text-xs text-slate-500 text-center py-3">Sem gastos neste período.</p>`;
+            } else {
+                expenseContainer.innerHTML = Object.entries(expenseMap).sort((a, b) => b[1] - a[1]).map(([cat, val]) => {
+                    const meta = getCategoryMeta('expense', cat);
+                    const pct = Math.round((val / totalExpense) * 100);
+                    return `
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-semibold text-slate-200 flex items-center gap-2"><i data-lucide="${meta.icon}" class="w-3.5 h-3.5 ${meta.color}"></i>${cat}</span>
+                                <span class="font-bold text-white">${formatCurrency(val)} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden">
+                                <div class="h-full ${meta.bar} rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                            </div>
+                        </div>`;
+                }).join('');
+            }
+        }
+
+        function switchTab(tab) {
+            const tabHist = document.getElementById('tabHistory');
+            const tabAnal = document.getElementById('tabAnalytics');
+            const secHist = document.getElementById('sectionHistory');
+            const secAnal = document.getElementById('sectionAnalytics');
+            if (tab === 'history') {
+                tabHist.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-slate-800 text-white shadow';
+                tabAnal.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200';
+                secHist.classList.remove('hidden'); secAnal.classList.add('hidden');
+            } else {
+                tabAnal.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition bg-slate-800 text-white shadow';
+                tabHist.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition text-slate-400 hover:text-slate-200';
+                secAnal.classList.remove('hidden'); secHist.classList.add('hidden');
+            }
+            lucide.createIcons();
+        }
+
+        function openEntryModal(initialType, presetCategory) {
+            editingId = null;
+            document.getElementById('entryModalTitle').textContent = 'Novo Lançamento';
+            if (initialType) formType = initialType;
+            document.getElementById('entryModal').classList.remove('hidden');
+            document.getElementById('entryAmount').value = '';
+            document.getElementById('entryKm').value = '';
+            document.getElementById('entryLiters').value = '';
+            document.getElementById('entryNote').value = '';
+            document.getElementById('entryDate').value = getTodayISO();
+            selectedSubcategory = '';
+            setFormType(formType);
+            if (presetCategory) {
+                selectedCategory = presetCategory;
+                renderCategoryGrid();
+            }
+            updatePricePerLiterPreview();
+            setTimeout(() => {
+                (formType === 'km' ? document.getElementById('entryKm') : document.getElementById('entryAmount')).focus();
+            }, 120);
+        }
+
+        function openEditModal(id) {
+            const item = transactions.find(t => t.id === id);
+            if (!item) return;
+            editingId = id;
+            document.getElementById('entryModalTitle').textContent = 'Editar Lançamento';
+            formType = item.type;
+            document.getElementById('entryModal').classList.remove('hidden');
+            setFormType(item.type);
+            selectedCategory = item.category;
+            selectedSubcategory = item.subcategory || '';
+            document.getElementById('entryAmount').value = item.amount || '';
+            document.getElementById('entryKm').value = item.km || '';
+            document.getElementById('entryLiters').value = item.liters || '';
+            document.getElementById('entryDate').value = item.date || getTodayISO();
+            document.getElementById('entryNote').value = item.note || '';
+            renderCategoryGrid();
+            updatePricePerLiterPreview();
+            document.getElementById('submitEntryBtn').textContent = 'Salvar Alterações';
+        }
+
+        function updatePricePerLiterPreview() {
+            const amount = parseFloat(document.getElementById('entryAmount').value) || 0;
+            const liters = parseFloat(document.getElementById('entryLiters').value) || 0;
+            const previewEl = document.getElementById('pricePerLiterPreview');
+            if (amount > 0 && liters > 0) {
+                previewEl.textContent = `${formatCurrency(amount / liters)} / L`;
+                previewEl.classList.remove('hidden');
+            } else {
+                previewEl.classList.add('hidden');
+            }
+        }
+
+        function updateConditionalExpenseFields() {
+            const fuelWrapper = document.getElementById('fuelLitersWrapper');
+            const maintWrapper = document.getElementById('maintenanceSubWrapper');
+            const rentHintWrapper = document.getElementById('rentHintWrapper');
+            fuelWrapper.classList.toggle('hidden', !(formType === 'expense' && selectedCategory === 'Gasolina'));
+            const showMaint = formType === 'expense' && selectedCategory === 'Manutenção';
+            maintWrapper.classList.toggle('hidden', !showMaint);
+            if (rentHintWrapper) rentHintWrapper.classList.toggle('hidden', !(formType === 'expense' && selectedCategory === 'Aluguel da Moto'));
+            if (showMaint) renderMaintenanceSubGrid();
+        }
+
+        function renderMaintenanceSubGrid() {
+            const grid = document.getElementById('maintenanceSubGrid');
+            grid.innerHTML = MAINTENANCE_SUBCATEGORIES.map(sub => {
+                const isSelected = selectedSubcategory === sub;
+                const cls = isSelected
+                    ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500 text-white shadow transition active:scale-95'
+                    : 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-950 border border-slate-700 text-slate-300 hover:border-rose-500/60 transition active:scale-95';
+                return `<button type="button" onclick="selectSubcategory('${sub}')" class="${cls}">${sub}</button>`;
+            }).join('');
+        }
+
+        function selectSubcategory(sub) {
+            selectedSubcategory = selectedSubcategory === sub ? '' : sub;
+            renderMaintenanceSubGrid();
+        }
+
+        function closeEntryModal() {
+            document.getElementById('entryModal').classList.add('hidden');
+            editingId = null;
+        }
+
+        function setFormType(type) {
+            formType = type;
+            const btnIn = document.getElementById('btnTypeIncome');
+            const btnEx = document.getElementById('btnTypeExpense');
+            const btnKm = document.getElementById('btnTypeKm');
+            const amountWrapper = document.getElementById('amountFieldWrapper');
+            const amountInput = document.getElementById('entryAmount');
+            const kmLabel = document.getElementById('kmFieldLabel');
+            const kmInput = document.getElementById('entryKm');
+            const submitBtn = document.getElementById('submitEntryBtn');
+            const catLabel = document.getElementById('categoryLabel');
+
+            const inactiveClass = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition text-slate-400 hover:text-white';
+            btnIn.className = inactiveClass;
+            btnEx.className = inactiveClass;
+            btnKm.className = inactiveClass;
+
+            if (type === 'income') {
+                btnIn.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition bg-emerald-500 text-slate-950 shadow';
+                amountWrapper.classList.remove('hidden'); amountInput.required = true;
+                kmLabel.textContent = 'KM rodado (opcional)'; kmInput.required = false;
+                submitBtn.className = 'w-full py-4 rounded-2xl font-extrabold text-base text-slate-950 bg-emerald-500 hover:bg-emerald-400 shadow-lg shadow-emerald-500/20 transition active:scale-95 mt-2';
+                submitBtn.textContent = editingId ? 'Salvar Alterações' : 'Salvar Ganho';
+                catLabel.textContent = 'Qual aplicativo / origem?';
+                selectedCategory = CATEGORIES.income[0].id;
+            } else if (type === 'expense') {
+                btnEx.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition bg-rose-500 text-white shadow';
+                amountWrapper.classList.remove('hidden'); amountInput.required = true;
+                kmLabel.textContent = 'KM rodado (opcional)'; kmInput.required = false;
+                submitBtn.className = 'w-full py-4 rounded-2xl font-extrabold text-base text-white bg-rose-500 hover:bg-rose-400 shadow-lg shadow-rose-500/20 transition active:scale-95 mt-2';
+                submitBtn.textContent = editingId ? 'Salvar Alterações' : 'Salvar Gasto';
+                catLabel.textContent = 'Categoria do gasto:';
+                selectedCategory = CATEGORIES.expense[0].id;
+            } else {
+                btnKm.className = 'py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition bg-sky-500 text-slate-950 shadow';
+                amountWrapper.classList.add('hidden'); amountInput.required = false;
+                kmLabel.textContent = 'Quantos KM você rodou?'; kmInput.required = true;
+                submitBtn.className = 'w-full py-4 rounded-2xl font-extrabold text-base text-slate-950 bg-sky-500 hover:bg-sky-400 shadow-lg shadow-sky-500/20 transition active:scale-95 mt-2';
+                submitBtn.textContent = editingId ? 'Salvar Alterações' : 'Salvar KM Rodado';
+                catLabel.textContent = 'Tipo de registro de KM:';
+                selectedCategory = CATEGORIES.km[0].id;
+            }
+            renderCategoryGrid();
+        }
+
+        function renderCategoryGrid() {
+            const grid = document.getElementById('categoryGrid');
+            grid.innerHTML = CATEGORIES[formType].map(c => {
+                const isSelected = c.id === selectedCategory;
+                const borderStyle = isSelected
+                    ? (formType === 'income' ? 'border-emerald-500 bg-emerald-500/15 text-white' : (formType === 'km' ? 'border-sky-500 bg-sky-500/15 text-white' : 'border-rose-500 bg-rose-500/15 text-white'))
+                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700';
+                return `
+                    <button type="button" onclick="selectCategory('${c.id}')" class="flex items-center gap-2.5 p-3 rounded-2xl border text-left transition active:scale-95 ${borderStyle}">
+                        <div class="w-8 h-8 rounded-xl ${c.bg} ${c.color} flex items-center justify-center shrink-0"><i data-lucide="${c.icon}" class="w-4 h-4"></i></div>
+                        <span class="text-xs font-bold leading-tight">${c.label}</span>
+                    </button>`;
+            }).join('');
+            updateConditionalExpenseFields();
+            lucide.createIcons();
+        }
+
+        function selectCategory(catId) {
+            selectedCategory = catId;
+            if (selectedCategory !== 'Manutenção') selectedSubcategory = '';
+            renderCategoryGrid();
+        }
+
+        function handleSaveEntry(e) {
+            e.preventDefault();
+            const amount = formType === 'km' ? 0 : (parseFloat(document.getElementById('entryAmount').value) || 0);
+            const km = parseFloat(document.getElementById('entryKm').value) || 0;
+            const liters = (formType === 'expense' && selectedCategory === 'Gasolina') ? (parseFloat(document.getElementById('entryLiters').value) || 0) : 0;
+            const subcategory = (formType === 'expense' && selectedCategory === 'Manutenção') ? selectedSubcategory : '';
+            const date = document.getElementById('entryDate').value;
+            const note = document.getElementById('entryNote').value.trim();
+
+            if (formType === 'km' && km <= 0) return;
+            if (formType !== 'km' && amount <= 0) return;
+
+            if (editingId) {
+                const idx = transactions.findIndex(t => t.id === editingId);
+                if (idx !== -1) {
+                    transactions[idx] = { ...transactions[idx], type: formType, category: selectedCategory, amount, km, liters, subcategory, date, note };
+                }
+                showToast('Lançamento atualizado!');
+            } else {
+                transactions.unshift({ id: 'tx_' + Date.now(), type: formType, category: selectedCategory, amount, km, liters, subcategory, date, note });
+                showToast(formType === 'income' ? 'Ganho registrado!' : (formType === 'km' ? 'KM registrado!' : 'Gasto registrado!'));
+            }
+
+            saveToStorage();
+            closeEntryModal();
+            renderAll();
+        }
+
+        function deleteEntry(id) {
+            const idx = transactions.findIndex(t => t.id === id);
+            if (idx === -1) return;
+            lastDeletedItem = transactions[idx];
+            transactions.splice(idx, 1);
+            saveToStorage();
+            renderAll();
+            showToast('Lançamento excluído', true);
+        }
+
+        function showToast(message, showUndo = false) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            const undoBtn = document.getElementById('toastUndoBtn');
+            msgEl.textContent = message;
+            if (showUndo && lastDeletedItem) {
+                undoBtn.classList.remove('hidden');
+                undoBtn.onclick = () => {
+                    transactions.unshift(lastDeletedItem);
+                    lastDeletedItem = null;
+                    saveToStorage();
+                    renderAll();
+                    toast.classList.add('hidden');
+                };
+            } else {
+                undoBtn.classList.add('hidden');
+            }
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        function openSettingsModal() { document.getElementById('settingsModal').classList.remove('hidden'); }
+        function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+        function requestClearAll() {
+            closeSettingsModal();
+            document.getElementById('confirmModal').classList.remove('hidden');
+            document.getElementById('confirmActionBtn').onclick = () => {
+                transactions = [];
+                saveToStorage();
+                renderAll();
+                closeConfirmModal();
+                showToast('Todos os dados foram apagados.');
+            };
+        }
+
+        function closeConfirmModal() { document.getElementById('confirmModal').classList.add('hidden'); }
+
+        function exportJSON() {
+            const payload = {
+                app: 'Lukas Pro',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                dailyGoal,
+                avatar: localStorage.getItem(AVATAR_STORAGE_KEY) || null,
+                transactions
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `lukas_pro_backup_${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup JSON exportado!');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    const list = Array.isArray(data) ? data : (Array.isArray(data.transactions) ? data.transactions : null);
+                    if (!list) throw new Error('Formato inválido');
+                    transactions = list;
+                    if (typeof data.dailyGoal === 'number') {
+                        dailyGoal = data.dailyGoal;
+                        localStorage.setItem(GOAL_STORAGE_KEY, String(dailyGoal));
+                    }
+                    if (data.avatar) {
+                        localStorage.setItem(AVATAR_STORAGE_KEY, data.avatar);
+                        applyAvatarUI(data.avatar);
+                    }
+                    saveToStorage();
+                    renderAll();
+                    closeSettingsModal();
+                    showToast('Backup restaurado com sucesso!');
+                } catch {
+                    showToast('Arquivo JSON inválido.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function exportCSV() {
+            if (transactions.length === 0) { showToast('Nenhum dado para exportar.'); return; }
+            const header = ['Data', 'Tipo', 'Categoria', 'Subcategoria', 'Valor (R$)', 'KM', 'Litros (L)', 'Observacao'];
+            const rows = transactions.map(t => [
+                t.date,
+                t.type === 'income' ? 'Ganho' : (t.type === 'km' ? 'KM Rodado' : 'Gasto'),
+                `"${t.category}"`,
+                `"${t.subcategory || ''}"`,
+                (Number(t.amount) || 0).toFixed(2).replace('.', ','),
+                (Number(t.km) || 0).toFixed(1).replace('.', ','),
+                (Number(t.liters) || 0).toFixed(2).replace('.', ','),
+                `"${(t.note || '').replace(/"/g, '""')}"`
+            ]);
+            const csv = [header.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+            const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `lukas_extrato_${getTodayISO()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Planilha CSV exportada!');
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
