@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -164,6 +164,7 @@
             } catch (err) {
                 let msg = (err && err.message) ? err.message : 'Erro ao conectar.';
                 if (msg.includes('Invalid login')) msg = 'E-mail ou senha incorretos.';
+Use o código com cuidado.
 if (msg.includes('Email not confirmed')) msg = 'Você ainda não confirmou seu e-mail. Abra sua caixa de entrada e clique no link enviado.';
 if (msg.includes('already registered')) msg = 'Este e-mail já tem conta. Clique em Entrar.';
 if (msg.includes('rate limit')) msg = 'Muitos e-mails enviados agora. Aguarde alguns minutos e tente novamente.';
