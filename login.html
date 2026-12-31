@@ -4,33 +4,32 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0b0f19">
-    <title>Lukas PRO — Entrar ou Criar Conta</title>
-    <script src="https://jsdelivr.net"></script>
+    <title>Lukas PRO — Acesso</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-        body { min-height: 100vh; background: radial-gradient(circle at top, #172033 0%, #0b0f19 70%); color: #f8fafc; display: flex; align-items: center; justify-content: center; padding: 20px; }
-        .card { width: 100%; max-width: 390px; background: #111827; border: 1px solid #1e293b; border-radius: 26px; padding: 28px 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.8); }
-        .logo { width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 18px; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4); color: #fbbf24; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+        body { min-height: 100vh; background: #0b0f19; color: #f8fafc; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .card { width: 100%; max-width: 390px; background: #111827; border: 1px solid #1e293b; border-radius: 26px; padding: 28px 24px; box-shadow: 0 20px 45px rgba(0,0,0,0.75); }
+        .logo { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 16px; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4); color: #fbbf24; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
         .title { font-size: 22px; font-weight: 800; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; }
         .badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 8px; background: rgba(245,158,11,0.18); color: #fbbf24; }
-        .subtitle { margin: 8px 0 22px; font-size: 13px; line-height: 1.45; color: #94a3b8; text-align: center; }
-        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #090d16; border: 1px solid #1e293b; padding: 5px; border-radius: 16px; margin-bottom: 18px; }
-        .tab-btn { border: none; border-radius: 12px; padding: 11px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8; }
+        .subtitle { margin: 8px 0 20px; font-size: 13px; line-height: 1.45; color: #94a3b8; text-align: center; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #090d16; border: 1px solid #1e293b; padding: 5px; border-radius: 14px; margin-bottom: 18px; }
+        .tab-btn { border: none; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8; }
         .tab-btn.active-login { background: #f59e0b; color: #090d16; font-weight: 800; }
         .tab-btn.active-register { background: #10b981; color: #090d16; font-weight: 800; }
         .field { margin-bottom: 14px; }
         label { display: block; font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
         .input-wrap { position: relative; }
-        input { width: 100%; background: #090d16; border: 1px solid #334155; border-radius: 14px; padding: 13px 15px; font-size: 14px; color: #ffffff; outline: none; }
+        input { width: 100%; background: #090d16; border: 1px solid #334155; border-radius: 12px; padding: 13px 14px; font-size: 14px; color: #ffffff; outline: none; }
         input:focus { border-color: #f59e0b; }
-        .toggle-pass { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: #1e293b; border: none; color: #cbd5e1; font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 9px; cursor: pointer; }
-        .checklist { display: none; background: #090d16; border: 1px solid #1e293b; border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: #64748b; }
+        .toggle-pass { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: #1e293b; border: none; color: #cbd5e1; font-size: 11px; font-weight: 700; padding: 6px 9px; border-radius: 8px; cursor: pointer; }
+        .checklist { display: none; background: #090d16; border: 1px solid #1e293b; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: #64748b; }
         .checklist div { margin: 4px 0; }
         .checklist div.ok { color: #34d399; font-weight: 600; }
         .msg-box { display: none; border-radius: 12px; padding: 11px; font-size: 12px; font-weight: 600; line-height: 1.4; margin-bottom: 14px; text-align: center; }
         .msg-error { background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.35); color: #fda4af; }
         .msg-success { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; }
-        .submit-btn { width: 100%; border: none; border-radius: 15px; padding: 14px; font-size: 14px; font-weight: 800; cursor: pointer; background: #f59e0b; color: #090d16; }
+        .submit-btn { width: 100%; border: none; border-radius: 14px; padding: 14px; font-size: 14px; font-weight: 800; cursor: pointer; background: #f59e0b; color: #090d16; }
         .submit-btn:disabled { opacity: 0.6; cursor: wait; }
     </style>
 </head>
@@ -68,6 +67,7 @@
 
     <script>
         var mode = 'login';
+        var sb = null;
         var tabLogin = document.getElementById('tabLogin');
         var tabRegister = document.getElementById('tabRegister');
         var emailInput = document.getElementById('emailInput');
@@ -124,30 +124,43 @@
         tabLogin.onclick = function () { setMode('login'); };
         tabRegister.onclick = function () { setMode('register'); };
 
-        var SB_URL = 'https://supabase.co';
+        var SB_URL = ['https:/', 'bhssxxumarpeysjklnfo.supabase.co'].join('/');
         var SB_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
-        var sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+        var SDK_URL = ['https:/', 'cdn.jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
 
-        if (sb) {
+        var script = document.createElement('script');
+        script.src = SDK_URL;
+        script.onload = function () {
+            sb = window.supabase.createClient(SB_URL, SB_KEY);
+            sb.auth.onAuthStateChange(function (event, session) {
+                if (session && session.user) {
+                    window.location.replace('./index.html');
+                }
+            });
             sb.auth.getSession().then(function (res) {
                 if (res && res.data && res.data.session) {
                     window.location.replace('./index.html');
                 }
             });
-        }
+        };
+        document.head.appendChild(script);
 
         document.getElementById('authForm').onsubmit = async function (e) {
             e.preventDefault();
             if (!sb) {
-                showMsg('Erro ao carregar conexão. Recarregue a página.', false);
+                showMsg('Aguarde 2 segundos e clique novamente.', false);
                 return;
             }
             msgBox.style.display = 'none';
             submitBtn.disabled = true;
             submitBtn.textContent = 'Aguarde...';
+
             try {
                 var creds = { email: emailInput.value.trim(), password: passwordInput.value };
-                var res = mode === 'login' ? await sb.auth.signInWithPassword(creds) : await sb.auth.signUp(creds);
+                var res = mode === 'login'
+                    ? await sb.auth.signInWithPassword(creds)
+                    : await sb.auth.signUp(creds);
+
                 if (res.error) throw res.error;
 
                 if (res.data && res.data.session) {
@@ -155,16 +168,16 @@
                     setTimeout(function () { window.location.replace('./index.html'); }, 400);
                 } else if (res.data && res.data.user) {
                     setMode('login');
-                    showMsg('Conta criada! Enviamos um link de confirmação para o seu e-mail (confira também o Spam). Clique no link lá e depois entre aqui.', true);
+                    showMsg('Conta criada! Abra seu e-mail (e a caixa de Spam), clique no link de confirmação e depois entre aqui.', true);
                     submitBtn.disabled = false;
                 }
             } catch (err) {
-                var msg = (err && err.message) ? err.message : 'Erro ao conectar.';
-                if (msg.indexOf('Invalid login') !== -1) msg = 'E-mail ou senha incorretos.';
-                if (msg.indexOf('Email not confirmed') !== -1) msg = 'Você ainda não confirmou seu e-mail. Abra sua caixa de entrada e clique no link enviado.';
-                if (msg.indexOf('already registered') !== -1) msg = 'Este e-mail já tem conta. Clique em Entrar.';
-             if (msg.indexOf('rate limit') !== -1) msg = 'Muitos e-mails enviados agora. Aguarde alguns minutos e tente novamente.';
-showMsg(msg, false);
+                var txt = (err && err.message) ? err.message : 'Erro ao conectar.';
+                if (txt.indexOf('Invalid login') !== -1) txt = 'E-mail ou senha incorretos.';
+if (txt.indexOf('Email not confirmed') !== -1) txt = 'Confirme seu e-mail clicando no link enviado para sua caixa de entrada.';
+if (txt.indexOf('already registered') !== -1) txt = 'Este e-mail já tem conta. Clique na aba Entrar.';
+if (txt.indexOf('rate limit') !== -1) txt = 'Limite de e-mails atingido. Aguarde alguns minutos e tente de novo.';
+showMsg(txt, false);
 submitBtn.disabled = false;
 setMode(mode);
 }
