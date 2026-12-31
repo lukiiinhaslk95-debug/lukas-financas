@@ -39,15 +39,28 @@
         return node;
     }
 
-    // 1. Renomeia Manutenção para Preventiva e cria Manutenção Corretiva (Reserva)
+    // 1. Configura Manutenção Preventiva (caixa normal e reserva) e Manutenção Corretiva (reserva)
     function upgradeCategories() {
         if (typeof CATEGORIES === 'undefined' || !Array.isArray(CATEGORIES.expense)) return;
-        const maint = CATEGORIES.expense.find(function (c) { return c.id === 'Manutenção'; });
-        if (maint) maint.label = 'Manutenção Preventiva';
 
-        const hasCorrective = CATEGORIES.expense.some(function (c) { return c.id === 'Manutenção Corretiva (Reserva)'; });
-        if (!hasCorrective) {
+        const maint = CATEGORIES.expense.find(function (c) { return c.id === 'Manutenção'; });
+        if (maint) {
+            maint.label = 'Manutenção Preventiva';
+        }
+
+        if (!CATEGORIES.expense.some(function (c) { return c.id === 'Manutenção Preventiva (Reserva)'; })) {
             CATEGORIES.expense.splice(2, 0, {
+                id: 'Manutenção Preventiva (Reserva)',
+                label: 'Manutenção Preventiva (Reserva)',
+                icon: 'wrench',
+                color: 'text-sky-400',
+                bg: 'bg-sky-500/15',
+                bar: 'bg-sky-400'
+            });
+        }
+
+        if (!CATEGORIES.expense.some(function (c) { return c.id === 'Manutenção Corretiva (Reserva)'; })) {
+            CATEGORIES.expense.splice(3, 0, {
                 id: 'Manutenção Corretiva (Reserva)',
                 label: 'Manutenção Corretiva (Reserva)',
                 icon: 'shield-alert',
@@ -103,7 +116,7 @@
         inputWrap.appendChild(prefix);
         inputWrap.appendChild(inp);
 
-        const hint = el('p', 'font-size:10px;color:#94a3b8;margin-top:6px;', 'Opcional: separa esse valor em cima do lucro do dia para emergências.');
+        const hint = el('p', 'font-size:10px;color:#94a3b8;margin-top:6px;', 'Opcional: separa esse valor em cima do lucro do dia para manutenções.');
 
         box.appendChild(topRow);
         box.appendChild(inputWrap);
@@ -111,22 +124,33 @@
 
         amountWrapper.parentElement.insertBefore(box, amountWrapper.nextSibling);
 
-        const correctiveHint = el('div', 'display:none;border-radius:16px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);padding:11px 12px;font-size:12px;color:#fde68a;margin-top:8px;', 'Este gasto será descontado apenas do saldo da Reserva de Emergência, sem alterar o caixa diário nem a Manutenção Preventiva.');
-        correctiveHint.id = 'lkCorrectiveExpenseHint';
+        const reserveHint = el('div', 'display:none;border-radius:16px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);padding:11px 12px;font-size:12px;color:#fde68a;margin-top:8px;', 'Este gasto será descontado apenas do saldo da Reserva de Emergência, sem alterar o caixa diário.');
+        reserveHint.id = 'lkReserveExpenseHint';
         const catGrid = document.getElementById('categoryGrid');
-        if (catGrid && catGrid.parentElement) catGrid.parentElement.appendChild(correctiveHint);
+        if (catGrid && catGrid.parentElement) catGrid.parentElement.appendChild(reserveHint);
     }
 
     function updateReserveModalVisibility() {
         const incomeBox = document.getElementById('lkReserveIncomeBox');
-        const corrHint = document.getElementById('lkCorrectiveExpenseHint');
+        const resHint = document.getElementById('lkReserveExpenseHint');
+        const maintWrapper = document.getElementById('maintenanceSubWrapper');
         const isEditing = typeof editingId !== 'undefined' && Boolean(editingId);
+        const typeNow = typeof formType !== 'undefined' ? formType : '';
+        const catNow = typeof selectedCategory !== 'undefined' ? selectedCategory : '';
 
         if (incomeBox) {
-            incomeBox.style.display = (typeof formType !== 'undefined' && formType === 'income' && !isEditing) ? 'block' : 'none';
+            incomeBox.style.display = (typeNow === 'income' && !isEditing) ? 'block' : 'none';
         }
-        if (corrHint) {
-            corrHint.style.display = (typeof formType !== 'undefined' && formType === 'expense' && typeof selectedCategory !== 'undefined' && selectedCategory === 'Manutenção Corretiva (Reserva)') ? 'block' : 'none';
+
+        const isReserveExpense = typeNow === 'expense' && (catNow === 'Manutenção Corretiva (Reserva)' || catNow === 'Manutenção Preventiva (Reserva)');
+        if (resHint) {
+            resHint.style.display = isReserveExpense ? 'block' : 'none';
+        }
+
+        // Mostra subcategorias (Óleo, Pneu, Relação, Freio...) também na Manutenção Preventiva (Reserva)
+        if (maintWrapper && typeNow === 'expense' && catNow === 'Manutenção Preventiva (Reserva)') {
+            maintWrapper.classList.remove('hidden');
+            if (typeof renderMaintenanceSubGrid === 'function') renderMaintenanceSubGrid();
         }
     }
 
@@ -193,27 +217,23 @@
     }
 
     function ensureReservePageContainer() {
-        let page = document.getElementById('sectionReservePage');
-        if (!page) {
-            page = document.createElement('section');
-            page.id = 'sectionReservePage';
-            page.style.display = 'none';
-            const main = document.querySelector('main');
-            if (main) main.appendChild(page);
-        }
-        return page;
-    }
-
-    function openQuickDepositModal() {
-        if (document.getElementById('lkQuickDepositModal')) return;
-
-        const overlay = el('div', 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.8);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;');
-        overlay.id = 'lkQuickDepositModal';
-
-        const box = el('div', 'width:100%;max-width:340px;background:#111827;border:1px solid #1e293b;border-radius:24px;padding:22px;box-shadow:0 25px 50px rgba(0,0,0,0.75);');
-
-        const header = el('div', 'display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;');
-     const title = el('h3', 'font-size:16px;font-weight:800;color:#ffffff;margin:0;', 'Guardar na Reserva');
+let page = document.getElementById('sectionReservePage');
+if (!page) {
+page = document.createElement('section');
+page.id = 'sectionReservePage';
+page.style.display = 'none';
+const main = document.querySelector('main');
+if (main) main.appendChild(page);
+}
+return page;
+}
+function openQuickDepositModal() {
+if (document.getElementById('lkQuickDepositModal')) return;
+const overlay = el('div', 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.8);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;');
+overlay.id = 'lkQuickDepositModal';
+const box = el('div', 'width:100%;max-width:340px;background:#111827;border:1px solid #1e293b;border-radius:24px;padding:22px;box-shadow:0 25px 50px rgba(0,0,0,0.75);');
+const header = el('div', 'display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;');
+const title = el('h3', 'font-size:16px;font-weight:800;color:#ffffff;margin:0;', 'Guardar na Reserva');
 const closeBtn = el('button', 'background:#1e293b;border:none;color:#cbd5e1;border-radius:10px;padding:6px 10px;font-weight:800;cursor:pointer;', '✕');
 closeBtn.type = 'button';
 closeBtn.onclick = function () { overlay.remove(); };
@@ -269,18 +289,19 @@ overlay.appendChild(box);
 document.body.appendChild(overlay);
 setTimeout(function () { inpVal.focus(); }, 80);
 }
-function drawReservePieChart(canvas, available, totalSpent) {
+function drawReservePieChart(canvas, available, prevSpent, corrSpent) {
 if (!canvas || typeof Chart === 'undefined') return;
 if (reserveChartInstance) {
 reserveChartInstance.destroy();
 reserveChartInstance = null;
 }
 const safeAvailable = Math.max(0, available);
-const safeSpent = Math.max(0, totalSpent);
-const hasValues = safeAvailable > 0 || safeSpent > 0;
-const dataValues = hasValues ? Array.of(safeAvailable, safeSpent) : Array.of(1);
-const bgColors = hasValues ? Array.of('#10b981', '#f43f5e') : Array.of('#1e293b');
-const labels = hasValues ? Array.of('Disponível Guardado', 'Usado em Corretiva') : Array.of('Sem movimentações');
+const safePrev = Math.max(0, prevSpent);
+const safeCorr = Math.max(0, corrSpent);
+const hasValues = safeAvailable > 0 || safePrev > 0 || safeCorr > 0;
+const dataValues = hasValues ? Array.of(safeAvailable, safePrev, safeCorr) : Array.of(1);
+const bgColors = hasValues ? Array.of('#10b981', '#38bdf8', '#f43f5e') : Array.of('#1e293b');
+const labels = hasValues ? Array.of('Disponível Guardado', 'Manutenção Preventiva', 'Manutenção Corretiva') : Array.of('Sem movimentações');
 reserveChartInstance = new Chart(canvas.getContext('2d'), {
 type: 'pie',
 data: {
@@ -302,7 +323,7 @@ position: 'bottom',
 labels: {
 color: '#cbd5e1',
 font: { size: 11, weight: 'bold' },
-padding: 14,
+padding: 12,
 usePointStyle: true
 }
 },
@@ -310,7 +331,7 @@ tooltip: {
 enabled: hasValues,
 callbacks: {
 label: function (ctx) {
-const total = safeAvailable + safeSpent;
+const total = safeAvailable + safePrev + safeCorr;
 const val = Number(ctx.raw) || 0;
 const pct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
 return ' ' + ctx.label + ': ' + fmtBRL(val) + ' (' + pct + '%)';
@@ -327,8 +348,9 @@ const page = ensureReservePageContainer();
 if (!isReserveTabOpen) return;
 const list = getReserveList();
 const totalSaved = list.filter(function (r) { return r.type === 'deposit'; }).reduce(function (acc, r) { return acc + (Number(r.amount) || 0); }, 0);
-const totalSpent = list.filter(function (r) { return r.type === 'expense'; }).reduce(function (acc, r) { return acc + (Number(r.amount) || 0); }, 0);
-const available = totalSaved - totalSpent;
+const prevSpent = list.filter(function (r) { return r.type === 'expense' && r.subtype === 'preventiva'; }).reduce(function (acc, r) { return acc + (Number(r.amount) || 0); }, 0);
+const corrSpent = list.filter(function (r) { return r.type === 'expense' && r.subtype !== 'preventiva'; }).reduce(function (acc, r) { return acc + (Number(r.amount) || 0); }, 0);
+const available = totalSaved - (prevSpent + corrSpent);
 page.innerHTML = '';
 const topCard = el('div', 'border-radius:24px;background:linear-gradient(145deg,rgba(245,158,11,0.14),#111827 55%);border:1px solid rgba(245,158,11,0.35);padding:20px;margin-bottom:16px;box-shadow:0 12px 30px rgba(0,0,0,0.4);');
 const badgeRow = el('div', 'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;');
@@ -337,53 +359,70 @@ const pctTag = el('span', 'font-size:11px;font-weight:700;padding:3px 9px;border
 badgeRow.appendChild(lbl);
 badgeRow.appendChild(pctTag);
 const bigVal = el('h2', 'font-size:32px;font-weight:900;margin:4px 0 16px;color:' + (available >= 0 ? '#ffffff' : '#f87171') + ';', fmtBRL(available));
-const statsGrid = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;');
-const savedBox = el('div', 'border-radius:16px;background:#090d16;border:1px solid #1e293b;padding:12px;');
-savedBox.appendChild(el('span', 'display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;', 'Total Guardado'));
-savedBox.appendChild(el('strong', 'font-size:16px;font-weight:800;color:#34d399;', fmtBRL(totalSaved)));
-const spentBox = el('div', 'border-radius:16px;background:#090d16;border:1px solid #1e293b;padding:12px;');
-spentBox.appendChild(el('span', 'display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;', 'Usado em Corretiva'));
-spentBox.appendChild(el('strong', 'font-size:16px;font-weight:800;color:#f87171;', fmtBRL(totalSpent)));
+// 3 Mini Cards: Guardado, Preventiva e Corretiva
+const statsGrid = el('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;');
+const savedBox = el('div', 'border-radius:14px;background:#090d16;border:1px solid #1e293b;padding:10px;');
+savedBox.appendChild(el('span', 'display:block;font-size:10px;color:#94a3b8;margin-bottom:3px;', 'Guardado'));
+savedBox.appendChild(el('strong', 'font-size:13px;font-weight:800;color:#34d399;', fmtBRL(totalSaved)));
+const prevBox = el('div', 'border-radius:14px;background:#090d16;border:1px solid #1e293b;padding:10px;');
+prevBox.appendChild(el('span', 'display:block;font-size:10px;color:#94a3b8;margin-bottom:3px;', 'Preventiva'));
+prevBox.appendChild(el('strong', 'font-size:13px;font-weight:800;color:#38bdf8;', fmtBRL(prevSpent)));
+const corrBox = el('div', 'border-radius:14px;background:#090d16;border:1px solid #1e293b;padding:10px;');
+corrBox.appendChild(el('span', 'display:block;font-size:10px;color:#94a3b8;margin-bottom:3px;', 'Corretiva'));
+corrBox.appendChild(el('strong', 'font-size:13px;font-weight:800;color:#f87171;', fmtBRL(corrSpent)));
 statsGrid.appendChild(savedBox);
-statsGrid.appendChild(spentBox);
-const actionsGrid = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:10px;');
-const btnDeposit = el('button', 'border:none;border-radius:14px;padding:12px 10px;font-size:12px;font-weight:800;background:#10b981;color:#052e16;cursor:pointer;', '+ Guardar Valor');
+statsGrid.appendChild(prevBox);
+statsGrid.appendChild(corrBox);
+// Botão Guardar + Botões Preventiva e Corretiva
+const btnDeposit = el('button', 'width:100%;border:none;border-radius:14px;padding:12px;font-size:13px;font-weight:800;background:#10b981;color:#052e16;cursor:pointer;margin-bottom:8px;', '+ Guardar na Reserva');
 btnDeposit.type = 'button';
 btnDeposit.onclick = openQuickDepositModal;
-const btnWithdraw = el('button', 'border:1px solid rgba(244,63,94,0.45);border-radius:14px;padding:12px 10px;font-size:12px;font-weight:800;background:rgba(244,63,94,0.16);color:#fda4af;cursor:pointer;', '- Usar na Corretiva');
-btnWithdraw.type = 'button';
-btnWithdraw.onclick = function () {
+const actionsGrid = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;');
+const btnPrev = el('button', 'border:1px solid rgba(56,189,248,0.45);border-radius:14px;padding:11px 8px;font-size:11px;font-weight:800;background:rgba(56,189,248,0.15);color:#7dd3fc;cursor:pointer;', '- Preventiva (Básica)');
+btnPrev.type = 'button';
+btnPrev.onclick = function () {
+if (typeof openEntryModal === 'function') {
+openEntryModal('expense', 'Manutenção Preventiva (Reserva)');
+}
+};
+const btnCorr = el('button', 'border:1px solid rgba(244,63,94,0.45);border-radius:14px;padding:11px 8px;font-size:11px;font-weight:800;background:rgba(244,63,94,0.16);color:#fda4af;cursor:pointer;', '- Corretiva (Pesada)');
+btnCorr.type = 'button';
+btnCorr.onclick = function () {
 if (typeof openEntryModal === 'function') {
 openEntryModal('expense', 'Manutenção Corretiva (Reserva)');
 }
 };
-actionsGrid.appendChild(btnDeposit);
-actionsGrid.appendChild(btnWithdraw);
+actionsGrid.appendChild(btnPrev);
+actionsGrid.appendChild(btnCorr);
 topCard.appendChild(badgeRow);
 topCard.appendChild(bigVal);
 topCard.appendChild(statsGrid);
+topCard.appendChild(btnDeposit);
 topCard.appendChild(actionsGrid);
+// Card 2: Gráfico de Pizza
 const chartCard = el('div', 'border-radius:24px;background:#111827;border:1px solid #1e293b;padding:18px;margin-bottom:16px;');
 const chartHeader = el('div', 'display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;');
 chartHeader.appendChild(el('h3', 'font-size:14px;font-weight:800;color:#ffffff;margin:0;', 'Distribuição da Reserva'));
 chartHeader.appendChild(el('span', 'font-size:11px;color:#94a3b8;', 'Toque nas fatias'));
-const canvasWrap = el('div', 'position:relative;height:215px;width:100%;');
+const canvasWrap = el('div', 'position:relative;height:220px;width:100%;');
 const canvas = document.createElement('canvas');
 canvasWrap.appendChild(canvas);
 chartCard.appendChild(chartHeader);
 chartCard.appendChild(canvasWrap);
+// Card 3: Histórico com filtros
 const histCard = el('div', 'border-radius:24px;background:#111827;border:1px solid #1e293b;padding:18px;');
 const histHeader = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap;');
 histHeader.appendChild(el('h3', 'font-size:14px;font-weight:800;color:#ffffff;margin:0;', 'Movimentações da Reserva'));
-const filterPills = el('div', 'display:flex;gap:4px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;');
+const filterPills = el('div', 'display:flex;gap:4px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;flex-wrap:wrap;');
 const filterOpts = Array.of(
 { id: 'all', label: 'Todos' },
 { id: 'deposit', label: 'Guardados' },
-{ id: 'expense', label: 'Corretivas' }
+{ id: 'preventiva', label: 'Preventiva' },
+{ id: 'corretiva', label: 'Corretiva' }
 );
 filterOpts.forEach(function (f) {
 const active = reserveFilter === f.id;
-const pill = el('button', 'border:none;border-radius:9px;padding:5px 9px;font-size:11px;font-weight:700;cursor:pointer;background:' + (active ? '#334155' : 'transparent') + ';color:' + (active ? '#ffffff' : '#94a3b8') + ';', f.label);
+const pill = el('button', 'border:none;border-radius:9px;padding:5px 8px;font-size:10px;font-weight:700;cursor:pointer;background:' + (active ? '#334155' : 'transparent') + ';color:' + (active ? '#ffffff' : '#94a3b8') + ';', f.label);
 pill.type = 'button';
 pill.onclick = function () {
 reserveFilter = f.id;
@@ -393,23 +432,32 @@ filterPills.appendChild(pill);
 });
 histHeader.appendChild(filterPills);
 histCard.appendChild(histHeader);
-const filteredList = reserveFilter === 'all'
-? list
-: list.filter(function (item) { return item.type === reserveFilter; });
+const filteredList = list.filter(function (item) {
+if (reserveFilter === 'all') return true;
+if (reserveFilter === 'deposit') return item.type === 'deposit';
+if (reserveFilter === 'preventiva') return item.type === 'expense' && item.subtype === 'preventiva';
+if (reserveFilter === 'corretiva') return item.type === 'expense' && item.subtype !== 'preventiva';
+return true;
+});
 if (filteredList.length === 0) {
 histCard.appendChild(el('p', 'font-size:12px;color:#64748b;text-align:center;padding:18px 0;', 'Nenhuma movimentação encontrada neste filtro.'));
 } else {
 const listWrap = el('div', 'display:flex;flex-direction:column;gap:8px;');
 filteredList.forEach(function (item) {
 const isDep = item.type === 'deposit';
+const isPrev = !isDep && item.subtype === 'preventiva';
 const row = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:14px;background:#090d16;border:1px solid #1e293b;');
 const left = el('div', 'min-width:0;');
-const title = el('p', 'font-size:13px;font-weight:700;color:#ffffff;margin:0;', isDep ? 'Guardado na Reserva' : 'Manutenção Corretiva');
+const titleText = isDep
+? 'Guardado na Reserva'
+: (isPrev ? 'Preventiva' + (item.subcategory ? ' (' + item.subcategory + ')' : '') : 'Manutenção Corretiva');
+const title = el('p', 'font-size:13px;font-weight:700;color:#ffffff;margin:0;', titleText);
 const sub = el('p', 'font-size:11px;color:#94a3b8;margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;', (item.note ? item.note + ' • ' : '') + fmtDate(item.date));
 left.appendChild(title);
 left.appendChild(sub);
 const right = el('div', 'display:flex;align-items:center;gap:8px;flex-shrink:0;');
-const valEl = el('span', 'font-size:13px;font-weight:800;color:' + (isDep ? '#34d399' : '#f87171') + ';', (isDep ? '+ ' : '- ') + fmtBRL(item.amount));
+const valColor = isDep ? '#34d399' : (isPrev ? '#38bdf8' : '#f87171');
+const valEl = el('span', 'font-size:13px;font-weight:800;color:' + valColor + ';', (isDep ? '+ ' : '- ') + fmtBRL(item.amount));
 const delBtn = el('button', 'background:rgba(244,63,94,0.12);border:none;color:#fda4af;border-radius:8px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer;', 'Excluir');
 delBtn.type = 'button';
 delBtn.onclick = function () {
@@ -429,7 +477,7 @@ histCard.appendChild(listWrap);
 page.appendChild(topCard);
 page.appendChild(chartCard);
 page.appendChild(histCard);
-drawReservePieChart(canvas, available, totalSpent);
+drawReservePieChart(canvas, available, prevSpent, corrSpent);
 };
 function hookApp() {
 upgradeCategories();
@@ -438,6 +486,7 @@ injectReserveTabButton();
 if (typeof window.openEntryModal === 'function' && !window.openEntryModal._reserveHooked) {
 const origOpen = window.openEntryModal;
 window.openEntryModal = function () {
+upgradeCategories();
 origOpen.apply(this, arguments);
 const resInput = document.getElementById('entryReserveAmount');
 if (resInput) resInput.value = '';
@@ -448,6 +497,7 @@ window.openEntryModal._reserveHooked = true;
 if (typeof window.setFormType === 'function' && !window.setFormType._reserveHooked) {
 const origSetType = window.setFormType;
 window.setFormType = function () {
+upgradeCategories();
 origSetType.apply(this, arguments);
 updateReserveModalVisibility();
 };
@@ -467,23 +517,28 @@ window.handleSaveEntry = function (e) {
 const isNew = typeof editingId === 'undefined' || !editingId;
 const typeNow = typeof formType !== 'undefined' ? formType : '';
 const catNow = typeof selectedCategory !== 'undefined' ? selectedCategory : '';
+const subNow = typeof selectedSubcategory !== 'undefined' ? selectedSubcategory : '';
 const amountVal = parseFloat(document.getElementById('entryAmount').value) || 0;
 const reserveVal = parseFloat((document.getElementById('entryReserveAmount') || {}).value) || 0;
 const dateVal = document.getElementById('entryDate').value;
 const noteVal = document.getElementById('entryNote').value.trim();
-if (isNew && typeNow === 'expense' && catNow === 'Manutenção Corretiva (Reserva)') {
+// Caso 1: Manutenção Preventiva ou Corretiva usando a Reserva de Emergência
+if (isNew && typeNow === 'expense' && (catNow === 'Manutenção Corretiva (Reserva)' || catNow === 'Manutenção Preventiva (Reserva)')) {
 e.preventDefault();
 if (amountVal <= 0) {
-if (typeof showToast === 'function') showToast('Informe o valor da manutenção corretiva.');
+if (typeof showToast === 'function') showToast('Informe o valor da manutenção.');
 return;
 }
+const isPrev = catNow === 'Manutenção Preventiva (Reserva)';
 const list = getReserveList();
 list.unshift({
 id: 'rv_' + Date.now(),
 type: 'expense',
+subtype: isPrev ? 'preventiva' : 'corretiva',
+subcategory: isPrev ? subNow : '',
 amount: amountVal,
 date: dateVal,
-note: noteVal || 'Manutenção corretiva'
+note: noteVal || (isPrev ? 'Manutenção preventiva' : 'Manutenção corretiva')
 });
 saveReserveList(list);
 if (typeof closeEntryModal === 'function') closeEntryModal();
@@ -491,7 +546,9 @@ if (isReserveTabOpen) window.renderReserveCard();
 if (typeof showToast === 'function') showToast('Descontado da Reserva de Emergência!');
 return;
 }
+// Salvamento normal
 origSave.apply(this, arguments);
+// Caso 2: Ganho com reserva de emergência separada junto
 if (isNew && typeNow === 'income' && amountVal > 0 && reserveVal > 0) {
 const list = getReserveList();
 list.unshift({
