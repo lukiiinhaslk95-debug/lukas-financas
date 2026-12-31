@@ -38,15 +38,18 @@
         <div class="logo">L</div>
         <h1 class="title">Lukas <span class="badge">PRO</span></h1>
         <p id="subtitleText" class="subtitle">Controle do Entregador. Entre ou crie sua conta para salvar tudo na nuvem.</p>
+
         <div id="tabsBox" class="tabs">
             <button type="button" id="tabLogin" class="tab-btn active-login" onclick="mudarTela('login')">Entrar</button>
             <button type="button" id="tabRegister" class="tab-btn" onclick="mudarTela('register')">Criar Conta</button>
         </div>
+
         <form id="authForm" onsubmit="enviarFormulario(event)">
             <div id="emailField" class="field">
                 <label for="emailInput">Seu E-mail</label>
                 <input type="email" id="emailInput" required placeholder="exemplo@gmail.com">
             </div>
+
             <div id="passwordField" class="field">
                 <label id="passwordLabel" for="passwordInput">Sua Senha</label>
                 <div class="input-wrap">
@@ -54,16 +57,21 @@
                     <button type="button" id="togglePassBtn" class="toggle-pass" onclick="alternarSenha()">Mostrar</button>
                 </div>
             </div>
+
             <div id="forgotRow" class="forgot-row">
                 <button type="button" class="link-btn" onclick="mudarTela('forgot')">Esqueci minha senha</button>
             </div>
+
             <div id="msgBox" class="msg-box"></div>
+
             <button type="submit" id="submitBtn" class="submit-btn">Entrar no App</button>
+
             <div id="backRow" class="back-row" style="display:none;">
                 <button type="button" class="link-btn" onclick="mudarTela('login')">Voltar para o Login</button>
             </div>
         </form>
     </div>
+
     <script>
         var telaAtual = 'login';
         var emRecuperacao = window.location.hash.indexOf('type=recovery') !== -1;
@@ -71,12 +79,14 @@
         var sbUrl = ['https:/', 'bhssxxumarpeysjklnfo' + '.supabase.co'].join('/');
         var sbKey = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
         var sdkSrc = ['https:/', 'cdn.jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
+
         function exibirAviso(texto, sucesso) {
             var box = document.getElementById('msgBox');
             box.textContent = texto;
             box.className = 'msg-box ' + (sucesso ? 'msg-success' : 'msg-error');
             box.style.display = 'block';
         }
+
         function alternarSenha() {
             var campo = document.getElementById('passwordInput');
             var botao = document.getElementById('togglePassBtn');
@@ -84,6 +94,7 @@
             campo.type = escondido ? 'text' : 'password';
             botao.textContent = escondido ? 'Ocultar' : 'Mostrar';
         }
+
         function mudarTela(novaTela) {
             telaAtual = novaTela;
             document.getElementById('msgBox').style.display = 'none';
@@ -99,6 +110,7 @@
             var backRow = document.getElementById('backRow');
             var btn = document.getElementById('submitBtn');
             var sub = document.getElementById('subtitleText');
+
             if (novaTela === 'login') {
                 tabs.style.display = 'grid';
                 tLogin.className = 'tab-btn active-login';
@@ -149,7 +161,7 @@
                 forgotRow.style.display = 'none';
                 backRow.style.display = 'none';
                 btn.style.background = '#10b981';
-             btn.textContent = 'Salvar Nova Senha';
+btn.textContent = 'Salvar Nova Senha';
 sub.textContent = 'Escolha uma nova senha de pelo menos 6 caracteres.';
 }
 }
@@ -223,4 +235,7 @@ exibirAviso(txt, false);
 btn.disabled = false;
 mudarTela(telaAtual);
 }
-}
+}    
+    </script>
+</body>
+</html>
