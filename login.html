@@ -70,12 +70,6 @@
         var SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
         var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        sb.auth.onAuthStateChange(function (event, session) {
-            if (session && session.user) {
-                window.location.replace('./index.html');
-            }
-        });
-
         sb.auth.getSession().then(function (res) {
             if (res.data && res.data.session) {
                 window.location.replace('./index.html');
@@ -128,7 +122,7 @@
                 lista.style.display = 'block';
                 checarCampos();
                 botao.style.background = '#10b981';
-                botao.textContent = 'Criar Conta';
+                botao.textContent = 'Criar Conta e Entrar';
             }
         }
 
@@ -151,20 +145,19 @@
 
                 if (resposta.data && resposta.data.session) {
                     exibirAviso('Conectado! Abrindo o Lukas PRO...', true);
-                    setTimeout(function () { window.location.replace('./index.html'); }, 400);
-                } else if (resposta.data && resposta.data.user) {
-                    mudarAba('login');
-                    exibirAviso('Conta criada! Abra seu e-mail (confira também o Spam), clique no link de confirmação e depois entre aqui.', true);
+                    setTimeout(function () { window.location.replace('./index.html'); }, 350);
+                } else {
+                    exibirAviso('Desative a opção "Confirm email" no painel do Supabase e tente novamente.', false);
                     botao.disabled = false;
+                    botao.textContent = abaAtual === 'login' ? 'Entrar no App' : 'Criar Conta e Entrar';
                 }
             } catch (erro) {
                 var texto = (erro && erro.message) ? erro.message : 'Erro ao conectar.';
                 if (texto.indexOf('Invalid login') !== -1) texto = 'E-mail ou senha incorretos.';
-                if (texto.indexOf('Email not confirmed') !== -1) texto = 'Você ainda não confirmou seu e-mail. Abra sua caixa de entrada e clique no link enviado.';
-if (texto.indexOf('already registered') !== -1) texto = 'Este e-mail já tem conta. Clique em Entrar.';
-if (texto.indexOf('rate limit') !== -1) texto = 'Muitos e-mails enviados agora. Aguarde alguns minutos e tente novamente.';
-exibirAviso(texto, false);
-botao.disabled = false;
-botao.textContent = abaAtual === 'login' ? 'Entrar no App' : 'Criar Conta';
+                if (texto.indexOf('already registered') !== -1) texto = 'Este e-mail já tem conta. Clique em Entrar.';
+                if (texto.indexOf('Password should be') !== -1) texto = 'A senha precisa ter pelo menos 6 caracteres.';
+                exibirAviso(texto, false);
+                botao.disabled = false;
+botao.textContent = abaAtual === 'login' ? 'Entrar no App' : 'Criar Conta e Entrar';
 }
 }
