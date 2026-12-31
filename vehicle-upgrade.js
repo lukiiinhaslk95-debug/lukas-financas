@@ -1,0 +1,315 @@
+(function () {
+    const VEH_KEY = 'lukas_vehicle_config_v1';
+    const FUEL_KEY = 'lukas_fuel_price_per_liter_v1';
+    const SB_URL = ['https:/', 'bhssxxumarpeysjklnfo' + '.supabase.co'].join('/');
+    const SB_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
+
+    let sbClient = null;
+    let currentUserId = null;
+
+    function getDefaultVehicle() {
+        return {
+            name: 'Minha Moto',
+            type: 'combustao',
+            odometer: 0,
+            kmPerLiter: 35,
+            oilInterval: 1000,
+            lastOilKm: 0
+        };
+    }
+
+    function getVehicle() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(VEH_KEY) || 'null');
+            return raw && typeof raw === 'object' ? Object.assign(getDefaultVehicle(), raw) : getDefaultVehicle();
+        } catch (e) {
+            return getDefaultVehicle();
+        }
+    }
+
+    function saveVehicle(data, skipCloud) {
+        const clean = Object.assign(getDefaultVehicle(), data);
+        localStorage.setItem(VEH_KEY, JSON.stringify(clean));
+        applyVehicleAdaptations(clean);
+        renderVehicleBanner();
+        if (!skipCloud) pushVehicleToCloud(clean);
+    }
+
+    async function initCloudVehicle() {
+        if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+            setTimeout(initCloudVehicle, 500);
+            return;
+        }
+        try {
+            sbClient = window.supabase.createClient(SB_URL, SB_KEY);
+            const res = await sbClient.auth.getSession();
+            if (res && res.data && res.data.session && res.data.session.user) {
+                currentUserId = res.data.session.user.id;
+                const cfg = await sbClient.from('configuracoes').select('veiculo').eq('user_id', currentUserId).maybeSingle();
+                if (cfg && cfg.data && cfg.data.veiculo) {
+                    saveVehicle(cfg.data.veiculo, true);
+                    populateSettingsForm();
+                }
+            }
+        } catch (e) {}
+    }
+
+    async function pushVehicleToCloud(veh) {
+        if (!sbClient || !currentUserId) return;
+        try {
+            await sbClient.from('configuracoes').upsert({
+                user_id: currentUserId,
+                veiculo: veh,
+                atualizado_em: new Date().toISOString()
+            }, { onConflict: 'user_id' });
+        } catch (e) {}
+    }
+
+    function applyVehicleAdaptations(veh) {
+        if (typeof CATEGORIES !== 'undefined' && Array.isArray(CATEGORIES.expense)) {
+            const fuelCat = CATEGORIES.expense.find(function (c) { return c.id === 'Combustível'; });
+            if (fuelCat) {
+                fuelCat.label = veh.type === 'eletrica' ? 'Recarga / Energia' : 'Combustível';
+            }
+        }
+    }
+
+    function el(tag, css, text) {
+        const n = document.createElement(tag);
+        if (css) n.style.cssText = css;
+        if (text !== undefined) n.textContent = text;
+        return n;
+    }
+
+    function injectSettingsSection() {
+        const modal = document.getElementById('settingsModal');
+        if (!modal || document.getElementById('lukasVehicleSettings')) return;
+
+        const container = modal.querySelector('.space-y-2\\.5') || modal.querySelector('form') || modal.lastElementChild;
+        if (!container) return;
+
+        const box = el('div', 'padding-top:12px;border-top:1px solid #1e293b;margin-top:10px;');
+        box.id = 'lukasVehicleSettings';
+
+        const title = el('p', 'font-size:12px;font-weight:800;color:#fbbf24;text-transform:uppercase;letter-spacing:0.5px;margin:0 0 10px;', 'Meu Veículo');
+
+        const gridType = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;');
+        const btnComb = el('button', 'border:none;border-radius:9px;padding:8px;font-size:12px;font-weight:800;cursor:pointer;', 'Combustão');
+        btnComb.type = 'button';
+        btnComb.id = 'vehTypeCombBtn';
+        const btnElec = el('button', 'border:none;border-radius:9px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;', 'Moto Elétrica');
+        btnElec.type = 'button';
+        btnElec.id = 'vehTypeElecBtn';
+        gridType.appendChild(btnComb);
+        gridType.appendChild(btnElec);
+
+        function createField(labelText, inputId, type, placeholder, step) {
+            const wrap = el('div', 'margin-bottom:8px;');
+            const lbl = el('label', 'display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;', labelText);
+            lbl.setAttribute('for', inputId);
+            const inp = el('input', 'width:100%;box-sizing:border-box;background:#090d16;border:1px solid #334155;border-radius:11px;padding:9px 12px;font-size:13px;color:#ffffff;outline:none;');
+            inp.id = inputId;
+            inp.type = type;
+            if (placeholder) inp.placeholder = placeholder;
+            if (step) inp.step = step;
+            wrap.appendChild(lbl);
+            wrap.appendChild(inp);
+            return wrap;
+        }
+
+        const fName = createField('Modelo da Moto', 'vehNameInput', 'text', 'Ex: CG 160, Factor 150, Voltz');
+        const fOdo = createField('KM Atual do Painel', 'vehOdoInput', 'number', 'Ex: 25400', '1');
+        const fCons = createField('Consumo Médio (km/L)', 'vehConsInput', 'number', 'Ex: 35', '0.1');
+        fCons.id = 'vehConsWrap';
+
+        const oilWrap = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;');
+        oilWrap.id = 'vehOilWrap';
+        oilWrap.appendChild(createField('Troca Óleo a cada (km)', 'vehOilIntInput', 'number', '1000', '100'));
+        oilWrap.appendChild(createField('KM da Última Troca', 'vehLastOilInput', 'number', '25000', '1'));
+
+        const btnRow = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;');
+        const saveBtn = el('button', 'border:none;border-radius:12px;padding:10px;font-size:12px;font-weight:800;background:#10b981;color:#052e16;cursor:pointer;', 'Salvar Moto');
+        saveBtn.type = 'button';
+
+        const resetOilBtn = el('button', 'border:1px solid rgba(245,158,11,0.4);border-radius:12px;padding:10px;font-size:11px;font-weight:800;background:rgba(245,158,11,0.14);color:#fbbf24;cursor:pointer;', 'Troquei o Óleo Hoje');
+        resetOilBtn.type = 'button';
+        resetOilBtn.id = 'vehResetOilBtn';
+
+        btnRow.appendChild(saveBtn);
+        btnRow.appendChild(resetOilBtn);
+
+        box.appendChild(title);
+        box.appendChild(gridType);
+        box.appendChild(fName);
+        box.appendChild(fOdo);
+        box.appendChild(fCons);
+        box.appendChild(oilWrap);
+        box.appendChild(btnRow);
+
+        const logoutBox = document.getElementById('lukasLogoutBox');
+        if (logoutBox && logoutBox.parentElement === container) {
+            container.insertBefore(box, logoutBox);
+        } else {
+            container.appendChild(box);
+        }
+
+        let tempType = getVehicle().type;
+
+        function updateTypeUI(t) {
+            tempType = t;
+            const isElec = t === 'eletrica';
+            btnComb.style.background = !isElec ? '#f59e0b' : 'transparent';
+            btnComb.style.color = !isElec ? '#090d16' : '#94a3b8';
+            btnElec.style.background = isElec ? '#38bdf8' : 'transparent';
+            btnElec.style.color = isElec ? '#090d16' : '#94a3b8';
+            fCons.style.display = isElec ? 'none' : 'block';
+            oilWrap.style.display = isElec ? 'none' : 'grid';
+            resetOilBtn.style.display = isElec ? 'none' : 'block';
+            saveBtn.style.gridColumn = isElec ? 'span 2' : 'span 1';
+        }
+
+        btnComb.onclick = function () { updateTypeUI('combustao'); };
+        btnElec.onclick = function () { updateTypeUI('eletrica'); };
+
+        saveBtn.onclick = function () {
+            const odoVal = Number(document.getElementById('vehOdoInput').value) || 0;
+            const lastOilVal = Number(document.getElementById('vehLastOilInput').value) || 0;
+            saveVehicle({
+                name: document.getElementById('vehNameInput').value.trim() || 'Minha Moto',
+                type: tempType,
+                odometer: odoVal,
+                kmPerLiter: Number(document.getElementById('vehConsInput').value) || 35,
+                oilInterval: Number(document.getElementById('vehOilIntInput').value) || 1000,
+                lastOilKm: lastOilVal > 0 ? lastOilVal : odoVal
+            });
+            if (typeof showToast === 'function') showToast('Configuração da moto salva!');
+        };
+
+        resetOilBtn.onclick = function () {
+            const odoNow = Number(document.getElementById('vehOdoInput').value) || getVehicle().odometer;
+            document.getElementById('vehLastOilInput').value = odoNow;
+            const current = getVehicle();
+            current.odometer = odoNow;
+            current.lastOilKm = odoNow;
+            saveVehicle(current);
+            if (typeof showToast === 'function') showToast('Troca de óleo zerada no KM ' + odoNow + '!');
+        };
+
+        window._updateVehTypeUI = updateTypeUI;
+        populateSettingsForm();
+    }
+
+    function populateSettingsForm() {
+        const v = getVehicle();
+        const n = document.getElementById('vehNameInput');
+        if (!n) return;
+        n.value = v.name || '';
+        document.getElementById('vehOdoInput').value = v.odometer || 0;
+        document.getElementById('vehConsInput').value = v.kmPerLiter || 35;
+        document.getElementById('vehOilIntInput').value = v.oilInterval || 1000;
+        document.getElementById('vehLastOilInput').value = v.lastOilKm || 0;
+        if (typeof window._updateVehTypeUI === 'function') window._updateVehTypeUI(v.type);
+    }
+
+    function renderVehicleBanner() {
+        const balanceCard = document.getElementById('balanceCard');
+        if (!balanceCard || !balanceCard.parentElement) return;
+
+        let card = document.getElementById('lukasVehicleBanner');
+        if (!card) {
+card = el('div', 'border-radius:20px;background:#111827;border:1px solid #1e293b;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;');
+card.id = 'lukasVehicleBanner';
+balanceCard.parentElement.insertBefore(card, balanceCard.nextSibling);
+}
+const v = getVehicle();
+const fuelPrice = Number(localStorage.getItem(FUEL_KEY) || 0);
+const costPerKm = (v.type === 'combustao' && fuelPrice > 0 && v.kmPerLiter > 0)
+? (fuelPrice / v.kmPerLiter).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) + '/km'
+: (v.type === 'eletrica' ? '100% Elétrica' : v.kmPerLiter + ' km/L');
+card.innerHTML = '';
+const left = el('div', 'min-width:0;');
+const top = el('div', 'display:flex;align-items:center;gap:6px;');
+top.appendChild(el('span', 'font-size:13px;font-weight:800;color:#ffffff;', v.name));
+top.appendChild(el('span', 'font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:rgba(56,189,248,0.15);color:#7dd3fc;', costPerKm));
+left.appendChild(top);
+left.appendChild(el('p', 'font-size:11px;color:#94a3b8;margin:2px 0 0;', 'Painel: ' + Number(v.odometer || 0).toLocaleString('pt-BR') + ' km'));
+card.appendChild(left);
+if (v.type === 'combustao') {
+const driven = Math.max(0, (Number(v.odometer) || 0) - (Number(v.lastOilKm) || 0));
+const interval = Number(v.oilInterval) || 1000;
+const remaining = interval - driven;
+let badgeBg = 'rgba(16,185,129,0.15)';
+let badgeColor = '#34d399';
+let statusText = 'Óleo: faltam ' + remaining + ' km';
+if (remaining <= 0) {
+badgeBg = 'rgba(244,63,94,0.18)';
+badgeColor = '#fda4af';
+statusText = 'Trocar Óleo (' + Math.abs(remaining) + ' km atrasado)';
+} else if (remaining <= 150) {
+badgeBg = 'rgba(245,158,11,0.18)';
+badgeColor = '#fbbf24';
+statusText = 'Óleo: faltam ' + remaining + ' km';
+}
+const right = el('div', 'display:flex;align-items:center;gap:6px;');
+const badge = el('span', 'font-size:11px;font-weight:800;padding:5px 9px;border-radius:10px;background:' + badgeBg + ';color:' + badgeColor + ';', statusText);
+right.appendChild(badge);
+if (remaining <= 150) {
+const quickBtn = el('button', 'border:none;border-radius:9px;padding:5px 8px;font-size:10px;font-weight:800;background:#10b981;color:#052e16;cursor:pointer;', 'Já troquei');
+quickBtn.type = 'button';
+quickBtn.onclick = function () {
+const cur = getVehicle();
+cur.lastOilKm = cur.odometer;
+saveVehicle(cur);
+populateSettingsForm();
+if (typeof showToast === 'function') showToast('Troca de óleo registrada!');
+};
+right.appendChild(quickBtn);
+}
+card.appendChild(right);
+}
+}
+function hookVehicle() {
+applyVehicleAdaptations(getVehicle());
+injectSettingsSection();
+renderVehicleBanner();
+initCloudVehicle();
+if (typeof window.openSettingsModal === 'function' && !window.openSettingsModal._vehHooked) {
+const origSettings = window.openSettingsModal;
+window.openSettingsModal = function () {
+injectSettingsSection();
+populateSettingsForm();
+origSettings.apply(this, arguments);
+};
+window.openSettingsModal._vehHooked = true;
+}
+if (typeof window.handleSaveEntry === 'function' && !window.handleSaveEntry._vehHooked) {
+const origSave = window.handleSaveEntry;
+window.handleSaveEntry = function (e) {
+const isNew = typeof editingId === 'undefined' || !editingId;
+const kmInput = document.getElementById('entryKm');
+const addedKm = isNew && kmInput ? (parseFloat(kmInput.value) || 0) : 0;
+origSave.apply(this, arguments);
+if (addedKm > 0) {
+const cur = getVehicle();
+cur.odometer = Number(((Number(cur.odometer) || 0) + addedKm).toFixed(1));
+saveVehicle(cur);
+populateSettingsForm();
+}
+};
+window.handleSaveEntry._vehHooked = true;
+}
+if (typeof window.renderDashboard === 'function' && !window.renderDashboard._vehHooked) {
+const origDash = window.renderDashboard;
+window.renderDashboard = function () {
+origDash.apply(this, arguments);
+renderVehicleBanner();
+};
+window.renderDashboard._vehHooked = true;
+}
+}
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', function () { setTimeout(hookVehicle, 180); });
+} else {
+setTimeout(hookVehicle, 180);
+}
+})();
