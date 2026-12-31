@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
@@ -30,6 +30,10 @@
         .msg-success { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; }
         .submit-btn { width: 100%; border: none; border-radius: 14px; padding: 14px; font-size: 14px; font-weight: 800; cursor: pointer; background: #f59e0b; color: #090d16; }
         .submit-btn:disabled { opacity: 0.6; cursor: wait; }
+        .divider { display: flex; align-items: center; gap: 10px; margin: 16px 0; color: #64748b; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+        .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: #1e293b; }
+        .google-btn { width: 100%; border: 1px solid #334155; border-radius: 14px; padding: 13px; font-size: 14px; font-weight: 700; cursor: pointer; background: #ffffff; color: #0f172a; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .google-btn:disabled { opacity: 0.6; cursor: wait; }
         .back-row { text-align: center; margin-top: 14px; }
     </style>
 </head>
@@ -65,6 +69,14 @@
             <div id="msgBox" class="msg-box"></div>
 
             <button type="submit" id="submitBtn" class="submit-btn">Entrar no App</button>
+
+            <div id="googleSection">
+                <div class="divider">ou</div>
+                <button type="button" id="googleBtn" class="google-btn" onclick="entrarComGoogle()">
+                    <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                    Continuar com o Google
+                </button>
+            </div>
 
             <div id="backRow" class="back-row" style="display:none;">
                 <button type="button" class="link-btn" onclick="mudarTela('login')">Voltar para o Login</button>
@@ -107,6 +119,7 @@
             var passInput = document.getElementById('passwordInput');
             var passLabel = document.getElementById('passwordLabel');
             var forgotRow = document.getElementById('forgotRow');
+            var googleSec = document.getElementById('googleSection');
             var backRow = document.getElementById('backRow');
             var btn = document.getElementById('submitBtn');
             var sub = document.getElementById('subtitleText');
@@ -121,6 +134,7 @@
                 passInput.required = true;
                 passLabel.textContent = 'Sua Senha';
                 forgotRow.style.display = 'block';
+                googleSec.style.display = 'block';
                 backRow.style.display = 'none';
                 btn.style.background = '#f59e0b';
                 btn.textContent = 'Entrar no App';
@@ -129,38 +143,41 @@
                 tabs.style.display = 'grid';
                 tReg.className = 'tab-btn active-register';
                 tLogin.className = 'tab-btn';
-                emailField.style.display = 'block';
-                emailInput.required = true;
-                passField.style.display = 'block';
-                passInput.required = true;
-                passLabel.textContent = 'Crie uma Senha (mín. 6 caracteres)';
-                forgotRow.style.display = 'none';
-                backRow.style.display = 'none';
-                btn.style.background = '#10b981';
-                btn.textContent = 'Criar Conta e Entrar';
-                sub.textContent = 'Crie sua conta grátis para proteger seus dados.';
-            } else if (novaTela === 'forgot') {
-                tabs.style.display = 'none';
-                emailField.style.display = 'block';
-                emailInput.required = true;
-                passField.style.display = 'none';
-                passInput.required = false;
-                forgotRow.style.display = 'none';
-                backRow.style.display = 'block';
-                btn.style.background = '#f59e0b';
-                btn.textContent = 'Enviar Link de Recuperação';
-                sub.textContent = 'Digite seu e-mail cadastrado para receber o link de troca de senha.';
-            } else if (novaTela === 'recovery') {
-                tabs.style.display = 'none';
-                emailField.style.display = 'none';
-                emailInput.required = false;
-                passField.style.display = 'block';
-                passInput.required = true;
-                passInput.value = '';
-                passLabel.textContent = 'Digite sua Nova Senha';
-                forgotRow.style.display = 'none';
-                backRow.style.display = 'none';
-                btn.style.background = '#10b981';
+emailField.style.display = 'block';
+emailInput.required = true;
+passField.style.display = 'block';
+passInput.required = true;
+passLabel.textContent = 'Crie uma Senha (mín. 6 caracteres)';
+forgotRow.style.display = 'none';
+googleSec.style.display = 'block';
+backRow.style.display = 'none';
+btn.style.background = '#10b981';
+btn.textContent = 'Criar Conta e Entrar';
+sub.textContent = 'Crie sua conta grátis para proteger seus dados.';
+} else if (novaTela === 'forgot') {
+tabs.style.display = 'none';
+emailField.style.display = 'block';
+emailInput.required = true;
+passField.style.display = 'none';
+passInput.required = false;
+forgotRow.style.display = 'none';
+googleSec.style.display = 'none';
+backRow.style.display = 'block';
+btn.style.background = '#f59e0b';
+btn.textContent = 'Enviar Link de Recuperação';
+sub.textContent = 'Digite seu e-mail cadastrado para receber o link de troca de senha.';
+} else if (novaTela === 'recovery') {
+tabs.style.display = 'none';
+emailField.style.display = 'none';
+emailInput.required = false;
+passField.style.display = 'block';
+passInput.required = true;
+passInput.value = '';
+passLabel.textContent = 'Digite sua Nova Senha';
+forgotRow.style.display = 'none';
+googleSec.style.display = 'none';
+backRow.style.display = 'none';
+btn.style.background = '#10b981';
 btn.textContent = 'Salvar Nova Senha';
 sub.textContent = 'Escolha uma nova senha de pelo menos 6 caracteres.';
 }
@@ -187,6 +204,25 @@ window.location.replace('./index.html');
 });
 };
 document.head.appendChild(sdk);
+async function entrarComGoogle() {
+if (!sb) {
+exibirAviso('Conectando ao servidor, aguarde 2 segundos e tente de novo.', false);
+return;
+}
+var gBtn = document.getElementById('googleBtn');
+gBtn.disabled = true;
+try {
+var destino = window.location.origin + window.location.pathname.replace('login.html', 'index.html');
+var res = await sb.auth.signInWithOAuth({
+provider: 'google',
+options: { redirectTo: destino }
+});
+if (res.error) throw res.error;
+} catch (err) {
+exibirAviso((err && err.message) ? err.message : 'Erro ao conectar com o Google.', false);
+gBtn.disabled = false;
+}
+}
 async function enviarFormulario(e) {
 e.preventDefault();
 if (!sb) {
@@ -235,7 +271,7 @@ exibirAviso(txt, false);
 btn.disabled = false;
 mudarTela(telaAtual);
 }
-}    
-    </script>
+}
+         </script>
 </body>
 </html>
