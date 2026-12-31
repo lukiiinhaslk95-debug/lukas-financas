@@ -141,9 +141,10 @@
         });
     }
 
-    function cleanSettingsButtons() {
+    function cleanSettingsUI() {
         const modal = document.getElementById('settingsModal');
         if (!modal) return;
+
         modal.querySelectorAll('button').forEach(function (btn) {
             const txt = (btn.textContent || '').trim();
             if (
@@ -152,6 +153,16 @@
                 txt.indexOf('Restaurar Dados de Exemplo') !== -1
             ) {
                 btn.style.display = 'none';
+            }
+        });
+
+        modal.querySelectorAll('p').forEach(function (p) {
+            const txt = (p.textContent || '').trim();
+            if (
+                txt.indexOf('Backup JSON') !== -1 ||
+                txt.indexOf('salvos automaticamente neste aparelho') !== -1
+            ) {
+                p.style.display = 'none';
             }
         });
     }
@@ -163,8 +174,17 @@
         return n;
     }
 
+    function closeSettingsAndGoHome() {
+        if (typeof closeSettingsModal === 'function') {
+            closeSettingsModal();
+        } else {
+            const modal = document.getElementById('settingsModal');
+            if (modal) modal.classList.add('hidden');
+        }
+    }
+
     function injectSettingsSection() {
-        cleanSettingsButtons();
+        cleanSettingsUI();
         const modal = document.getElementById('settingsModal');
         if (!modal || document.getElementById('lukasVehicleSettings')) return;
 
@@ -176,7 +196,6 @@
 
         const title = el('p', 'font-size:12px;font-weight:800;color:#fbbf24;text-transform:uppercase;letter-spacing:0.5px;margin:0 0 10px;', 'Meu Veículo');
 
-        // Tipo: Combustão ou Moto Elétrica
         const gridType = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;margin-bottom:8px;');
         const btnComb = el('button', 'border:none;border-radius:9px;padding:8px;font-size:12px;font-weight:800;cursor:pointer;', 'Combustão');
         btnComb.type = 'button';
@@ -185,7 +204,6 @@
         gridType.appendChild(btnComb);
         gridType.appendChild(btnElec);
 
-        // Situação: Alugada, Financiada ou Própria
         const lblOwn = el('label', 'display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;', 'Situação da Moto');
         const gridOwn = el('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;');
         const btnOwnRent = el('button', 'border:none;border-radius:9px;padding:7px 4px;font-size:11px;font-weight:800;cursor:pointer;', 'Alugada');
@@ -202,18 +220,17 @@
             const wrap = el('div', 'margin-bottom:8px;');
             const lbl = el('label', 'display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;', labelText);
             lbl.setAttribute('for', inputId);
-            const inp = el('input', 'width:100%;box-sizing:border-box;background:#090d16;border:1px solid #334155;border-radius:11px;padding:9px 12px;font-size:13px;color:#ffffff;outline:none;');
-            inp.id = inputId;
-            inp.type = type;
-            if (placeholder) inp.placeholder = placeholder;
-            if (step) inp.step = step;
-            wrap.appendChild(lbl);
-            wrap.appendChild(inp);
-            return wrap;
-        }
-
-        const fName = createField('Modelo da Moto', 'vehNameInput', 'text', 'Ex: CG 160, Factor 150, AZ160');
-     const fOdo = createField('KM Atual do Painel', 'vehOdoInput', 'number', 'Ex: 25400', '1');
+         const inp = el('input', 'width:100%;box-sizing:border-box;background:#090d16;border:1px solid #334155;border-radius:11px;padding:9px 12px;font-size:13px;color:#ffffff;outline:none;');
+inp.id = inputId;
+inp.type = type;
+if (placeholder) inp.placeholder = placeholder;
+if (step) inp.step = step;
+wrap.appendChild(lbl);
+wrap.appendChild(inp);
+return wrap;
+}
+const fName = createField('Modelo da Moto', 'vehNameInput', 'text', 'Ex: CG 160, Factor 150, AZ160');
+const fOdo = createField('KM Atual do Painel', 'vehOdoInput', 'number', 'Ex: 25400', '1');
 const fuelGrid = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;');
 fuelGrid.appendChild(createField('Consumo Médio (km/L)', 'vehConsInput', 'number', '31.5', '0.1'));
 fuelGrid.appendChild(createField('Tanque Cheio (Litros)', 'vehTankInput', 'number', '13', '0.5'));
@@ -258,11 +275,11 @@ saveBtn.style.gridColumn = isElec ? 'span 2' : 'span 1';
 }
 function updateOwnershipUI(own) {
 tempOwnership = own || 'alugada';
-const opts = [
+const opts = Array.of(
 { id: 'alugada', btn: btnOwnRent, color: '#a78bfa' },
 { id: 'financiada', btn: btnOwnFin, color: '#fbbf24' },
 { id: 'propria', btn: btnOwnProp, color: '#34d399' }
-];
+);
 opts.forEach(function (item) {
 const active = tempOwnership === item.id;
 item.btn.style.background = active ? item.color : 'transparent';
@@ -288,6 +305,7 @@ tankLiters: Number(document.getElementById('vehTankInput').value) || 13,
 oilInterval: Number(document.getElementById('vehOilIntInput').value) || 1000,
 lastOilKm: lastOilVal > 0 ? lastOilVal : odoVal
 });
+closeSettingsAndGoHome();
 if (typeof showToast === 'function') showToast('Configuração da moto salva!');
 };
 resetOilBtn.onclick = function () {
@@ -297,6 +315,7 @@ const current = getVehicle();
 current.odometer = odoNow;
 current.lastOilKm = odoNow;
 saveVehicle(current);
+closeSettingsAndGoHome();
 if (typeof showToast === 'function') showToast('Troca de óleo zerada no KM ' + odoNow + '!');
 };
 window._updateVehTypeUI = updateTypeUI;
