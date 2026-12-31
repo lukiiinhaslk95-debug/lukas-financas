@@ -124,43 +124,40 @@
         tabLogin.onclick = function () { setMode('login'); };
         tabRegister.onclick = function () { setMode('register'); };
 
-        var SB_URL = ['https:/', 'bhssxxumarpeysjklnfo.supabase.co'].join('/');
+        var SB_URL = 'https://supabase.co';
         var SB_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
-        var SDK_URL = ['https:/', 'cdn.jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
-
         var script = document.createElement('script');
-        script.src = SDK_URL;
+        script.src = 'https://jsdelivr.net';
         script.onload = function () {
             sb = window.supabase.createClient(SB_URL, SB_KEY);
             sb.auth.onAuthStateChange(function (event, session) {
-                if (session && session.user) {
-                    window.location.replace('./index.html');
-                }
+                if (session && session.user) window.location.replace('./index.html');
             });
             sb.auth.getSession().then(function (res) {
-                if (res && res.data && res.data.session) {
-                    window.location.replace('./index.html');
-                }
+                if (res && res.data && res.data.session) window.location.replace('./index.html');
             });
         };
         document.head.appendChild(script);
 
+        function traduzirErro(txt) {
+            if (!txt) return 'Erro ao conectar.';
+            if (txt.indexOf('Invalid login') !== -1) return 'E-mail ou senha incorretos.';
+            if (txt.indexOf('Email not confirmed') !== -1) return 'Confirme seu e-mail clicando no link enviado para sua caixa de entrada.';
+            if (txt.indexOf('already registered') !== -1) return 'Este e-mail já tem conta. Clique na aba Entrar.';
+            if (txt.indexOf('rate limit') !== -1) return 'Limite de e-mails atingido. Aguarde alguns minutos.';
+            return txt;
+        }
+
         document.getElementById('authForm').onsubmit = async function (e) {
             e.preventDefault();
-            if (!sb) {
-                showMsg('Aguarde 2 segundos e clique novamente.', false);
-                return;
-            }
+            if (!sb) { showMsg('Aguarde 2 segundos e clique novamente.', false); return; }
             msgBox.style.display = 'none';
             submitBtn.disabled = true;
             submitBtn.textContent = 'Aguarde...';
 
             try {
                 var creds = { email: emailInput.value.trim(), password: passwordInput.value };
-                var res = mode === 'login'
-                    ? await sb.auth.signInWithPassword(creds)
-                    : await sb.auth.signUp(creds);
-
+                var res = mode === 'login' ? await sb.auth.signInWithPassword(creds) : await sb.auth.signUp(creds);
                 if (res.error) throw res.error;
 
                 if (res.data && res.data.session) {
@@ -168,16 +165,11 @@
                     setTimeout(function () { window.location.replace('./index.html'); }, 400);
                 } else if (res.data && res.data.user) {
                     setMode('login');
-                    showMsg('Conta criada! Abra seu e-mail (e a caixa de Spam), clique no link de confirmação e depois entre aqui.', true);
-                    submitBtn.disabled = false;
-                }
-            } catch (err) {
-                var txt = (err && err.message) ? err.message : 'Erro ao conectar.';
-                if (txt.indexOf('Invalid login') !== -1) txt = 'E-mail ou senha incorretos.';
-if (txt.indexOf('Email not confirmed') !== -1) txt = 'Confirme seu e-mail clicando no link enviado para sua caixa de entrada.';
-if (txt.indexOf('already registered') !== -1) txt = 'Este e-mail já tem conta. Clique na aba Entrar.';
-if (txt.indexOf('rate limit') !== -1) txt = 'Limite de e-mails atingido. Aguarde alguns minutos e tente de novo.';
-showMsg(txt, false);
+                 showMsg('Conta criada! Abra seu e-mail (e a caixa de Spam), clique no link de confirmação e depois entre aqui.', true);
+submitBtn.disabled = false;
+}
+} catch (err) {
+showMsg(traduzirErro(err && err.message), false);
 submitBtn.disabled = false;
 setMode(mode);
 }
