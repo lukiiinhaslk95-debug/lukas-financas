@@ -1,17 +1,16 @@
  (function () {
-    const guardStyle = document.createElement('style');
-    guardStyle.id = 'lukasGuardStyle';
-    guardStyle.textContent = 'body { opacity: 0 !important; pointer-events: none !important; }';
-    document.head.appendChild(guardStyle);
+    const guard = document.createElement('style');
+    guard.id = 'lukasGuardStyle';
+    guard.textContent = 'body { opacity: 0 !important; pointer-events: none !important; }';
+    document.head.appendChild(guard);
 
     if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.getRegistrations().then(function (regs) {
-            regs.forEach(function (r) { r.unregister(); });
-        }).catch(function () {});
+        navigator.serviceWorker.getRegistrations().then(function (r) { r.forEach(function (w) { w.unregister(); }); }).catch(function () {});
     }
 
-    const SUPABASE_URL = 'https://bhssxxumarpeysjklnfo.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
+    const SB_URL = ['https:/', 'bhssxxumarpeysjklnfo.supabase.co'].join('/');
+    const SB_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
+    const SDK_SRC = ['https:/', 'cdn.jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
 
     const KEYS = {
         TX: 'saldomoto_transactions_v1',
@@ -23,272 +22,148 @@
     };
 
     let sb = null;
-    let currentUser = null;
-    let isApplyingCloud = false;
-    let syncTimer = null;
-    let knownDbTxIds = new Set();
-    let knownDbWorkDates = new Set();
+    let user = null;
+    let syncing = false;
+    let timer = null;
+    let dbTxIds = new Set();
+    let dbWorkDates = new Set();
 
-    function isUUID(str) {
-        return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || ''));
-    }
+    const isUUID = function (s) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s || '')); };
+    const origSet = localStorage.setItem.bind(localStorage);
+    const origDel = localStorage.removeItem.bind(localStorage);
 
-    const origSetItem = localStorage.setItem.bind(localStorage);
-    const origRemoveItem = localStorage.removeItem.bind(localStorage);
-
-    localStorage.setItem = function (key, value) {
-        origSetItem(key, value);
-        if (!isApplyingCloud && currentUser && Object.values(KEYS).includes(key)) {
-            scheduleCloudSync();
-        }
+    localStorage.setItem = function (k, v) {
+        origSet(k, v);
+        if (!syncing && user && Object.values(KEYS).includes(k)) { clearTimeout(timer); timer = setTimeout(pushCloud, 700); }
+    };
+    localStorage.removeItem = function (k) {
+        origDel(k);
+        if (!syncing && user && Object.values(KEYS).includes(k)) { clearTimeout(timer); timer = setTimeout(pushCloud, 700); }
     };
 
-    localStorage.removeItem = function (key) {
-        origRemoveItem(key);
-        if (!isApplyingCloud && currentUser && Object.values(KEYS).includes(key)) {
-            scheduleCloudSync();
-        }
-    };
-
-    function scheduleCloudSync() {
-        clearTimeout(syncTimer);
-        syncTimer = setTimeout(syncLocalToCloud, 700);
-    }
-
-    function revealApp() {
-        const style = document.getElementById('lukasGuardStyle');
-        if (style) style.remove();
-    }
-
-    function injectLogoutButton(userEmail) {
-        const settingsModal = document.getElementById('settingsModal');
-        if (!settingsModal || document.getElementById('lukasLogoutBox')) return;
-        const buttons = Array.from(settingsModal.querySelectorAll('button'));
-        const lastBtn = buttons.at(-1);
-        if (!lastBtn || !lastBtn.parentElement) return;
+    function addLogout(email) {
+        const modal = document.getElementById('settingsModal');
+        if (!modal || document.getElementById('lukasLogoutBox')) return;
+        const btns = Array.from(modal.querySelectorAll('button'));
+        const last = btns.at(-1);
+        if (!last || !last.parentElement) return;
 
         const box = document.createElement('div');
         box.id = 'lukasLogoutBox';
         box.style.cssText = 'padding-top:12px;border-top:1px solid #1e293b;margin-top:10px;';
 
-        const emailInfo = document.createElement('p');
-        emailInfo.style.cssText = 'font-size:11px;color:#94a3b8;text-align:center;margin:0 0 8px;';
-        emailInfo.textContent = 'Conectado: ' + userEmail;
+        const p = document.createElement('p');
+        p.style.cssText = 'font-size:11px;color:#94a3b8;text-align:center;margin:0 0 8px;';
+        p.textContent = 'Conta: ' + email;
 
-        const logoutBtn = document.createElement('button');
-        logoutBtn.type = 'button';
-        logoutBtn.style.cssText = 'width:100%;padding:12px;border-radius:14px;background:#090d16;border:1px solid #334155;color:#f8fafc;font-size:13px;font-weight:700;cursor:pointer;';
-        logoutBtn.textContent = 'Sair da Conta';
-
-        logoutBtn.onclick = async function () {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.style.cssText = 'width:100%;padding:12px;border-radius:14px;background:#090d16;border:1px solid #334155;color:#f8fafc;font-size:13px;font-weight:700;cursor:pointer;';
+        b.textContent = 'Sair da Conta';
+        b.onclick = async function () {
             if (sb) await sb.auth.signOut();
-            isApplyingCloud = true;
-            Object.values(KEYS).forEach(function (k) { origRemoveItem(k); });
-            isApplyingCloud = false;
+            syncing = true;
+            Object.values(KEYS).forEach(function (k) { origDel(k); });
+            syncing = false;
             window.location.replace('./login.html');
         };
-
-        box.appendChild(emailInfo);
-        box.appendChild(logoutBtn);
-        lastBtn.parentElement.appendChild(box);
+        box.appendChild(p);
+        box.appendChild(b);
+        last.parentElement.appendChild(box);
     }
 
-    async function loadCloudToLocal() {
-        if (!sb || !currentUser) return;
-        isApplyingCloud = true;
-
+    async function pullCloud() {
+        syncing = true;
         try {
-            const txRes = await sb.from('lancamentos').select('*').eq('user_id', currentUser.id).order('data', { ascending: false }).order('criado_em', { ascending: false });
-            const workRes = await sb.from('jornadas').select('*').eq('user_id', currentUser.id);
-            const cfgRes = await sb.from('configuracoes').select('*').eq('user_id', currentUser.id).maybeSingle();
+            const txRes = await sb.from('lancamentos').select('*').eq('user_id', user.id).order('data', { ascending: false }).order('criado_em', { ascending: false });
+            const wkRes = await sb.from('jornadas').select('*').eq('user_id', user.id);
+            const cfRes = await sb.from('configuracoes').select('*').eq('user_id', user.id).maybeSingle();
 
-            const dbTxs = Array.isArray(txRes.data) ? txRes.data : new Array();
-            knownDbTxIds = new Set(dbTxs.map(function (r) { return r.id; }));
-            const mappedTxs = dbTxs.map(function (r) {
-                return {
-                    id: r.id,
-                    type: r.tipo === 'ganho' ? 'income' : (r.tipo === 'km' ? 'km' : 'expense'),
-                    category: r.origem_categoria || 'Outros',
-                    subcategory: r.subcategoria || '',
-                    amount: Number(r.valor) || 0,
-                    km: Number(r.km) || 0,
-                    liters: Number(r.litros) || 0,
-                    date: r.data,
-                    note: r.observacao || ''
-                };
+            const txs = Array.isArray(txRes.data) ? txRes.data : [];
+            dbTxIds = new Set(txs.map(function (r) { return r.id; }));
+            origSet(KEYS.TX, JSON.stringify(txs.map(function (r) {
+                return { id: r.id, type: r.tipo === 'ganho' ? 'income' : (r.tipo === 'km' ? 'km' : 'expense'), category: r.origem_categoria || 'Outros', subcategory: r.subcategoria || '', amount: Number(r.valor) || 0, km: Number(r.km) || 0, liters: Number(r.litros) || 0, date: r.data, note: r.observacao || '' };
+            })));
+
+            const wks = Array.isArray(wkRes.data) ? wkRes.data : [];
+            dbWorkDates = new Set(wks.map(function (r) { return r.data; }));
+            const wkObj = {};
+            wks.forEach(function (r) {
+                wkObj[r.data] = { status: r.status === 'trabalhou' ? 'worked' : 'off', startTime: r.hora_inicio ? String(r.hora_inicio).slice(0, 5) : '', endTime: r.hora_termino ? String(r.hora_termino).slice(0, 5) : '', deliveries: Number(r.entregas) || 0 };
             });
-            origSetItem(KEYS.TX, JSON.stringify(mappedTxs));
+            origSet(KEYS.WORK, JSON.stringify(wkObj));
 
-            const dbWork = Array.isArray(workRes.data) ? workRes.data : new Array();
-            knownDbWorkDates = new Set(dbWork.map(function (r) { return r.data; }));
-            const mappedWork = {};
-            dbWork.forEach(function (r) {
-                mappedWork[r.data] = {
-                    status: r.status === 'trabalhou' ? 'worked' : 'off',
-                    startTime: r.hora_inicio ? String(r.hora_inicio).slice(0, 5) : '',
-                    endTime: r.hora_termino ? String(r.hora_termino).slice(0, 5) : '',
-                    deliveries: Number(r.entregas) || 0
-                };
-            });
-            origSetItem(KEYS.WORK, JSON.stringify(mappedWork));
+            const cfg = cfRes.data;
+            origSet(KEYS.GOAL, String(cfg && cfg.meta_diaria != null ? cfg.meta_diaria : 180));
+            origSet(KEYS.MGOAL, String(cfg && cfg.meta_mensal != null ? cfg.meta_mensal : 0));
+            if (cfg && cfg.ultimo_preco_litro) origSet(KEYS.FUEL, String(cfg.ultimo_preco_litro)); else origDel(KEYS.FUEL);
+            if (cfg && cfg.foto_perfil) origSet(KEYS.AVATAR, cfg.foto_perfil); else origDel(KEYS.AVATAR);
 
-            const cfg = cfgRes.data;
-            if (cfg) {
-                origSetItem(KEYS.GOAL, String(cfg.meta_diaria != null ? cfg.meta_diaria : 180));
-                origSetItem(KEYS.MGOAL, String(cfg.meta_mensal != null ? cfg.meta_mensal : 0));
-                if (cfg.ultimo_preco_litro) origSetItem(KEYS.FUEL, String(cfg.ultimo_preco_litro));
-                else origRemoveItem(KEYS.FUEL);
-                if (cfg.foto_perfil) origSetItem(KEYS.AVATAR, cfg.foto_perfil);
-                else origRemoveItem(KEYS.AVATAR);
-            } else {
-                origSetItem(KEYS.GOAL, '180');
-                origSetItem(KEYS.MGOAL, '0');
-                origRemoveItem(KEYS.FUEL);
-                origRemoveItem(KEYS.AVATAR);
-            }
-
-            if (typeof window.init === 'function') {
-                window.init();
-            }
+            if (typeof window.init === 'function') window.init();
         } finally {
-            isApplyingCloud = false;
+            syncing = false;
         }
     }
 
-    async function syncLocalToCloud() {
-        if (!sb || !currentUser) return;
-
+    async function pushCloud() {
+        if (!sb || !user) return;
         try {
-            const parsedTxs = JSON.parse(localStorage.getItem(KEYS.TX) || 'null');
-            const rawTxs = Array.isArray(parsedTxs) ? parsedTxs : new Array();
-            const validTxs = rawTxs.filter(function (t) { return !String(t.id || '').startsWith('ex'); });
-            const currentUUIDs = new Set(validTxs.filter(function (t) { return isUUID(t.id); }).map(function (t) { return t.id; }));
+            const rawTxs = JSON.parse(localStorage.getItem(KEYS.TX) || '[]');
+            const validTxs = Array.isArray(rawTxs) ? rawTxs.filter(function (t) { return !String(t.id || '').startsWith('ex'); }) : [];
+            const uuids = new Set(validTxs.filter(function (t) { return isUUID(t.id); }).map(function (t) { return t.id; }));
 
-            const deletedIds = Array.from(knownDbTxIds).filter(function (id) { return !currentUUIDs.has(id); });
-            if (deletedIds.length > 0) {
-                await sb.from('lancamentos').delete().in('id', deletedIds);
-                deletedIds.forEach(function (id) { knownDbTxIds.delete(id); });
-            }
+            const delIds = Array.from(dbTxIds).filter(function (id) { return !uuids.has(id); });
+            if (delIds.length) { await sb.from('lancamentos').delete().in('id', delIds); delIds.forEach(function (id) { dbTxIds.delete(id); }); }
 
-            const toUpdate = validTxs.filter(function (t) { return isUUID(t.id); }).map(function (t) {
-                return {
-                    id: t.id,
-                    user_id: currentUser.id,
-                    tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'),
-                    valor: Number(t.amount) || 0,
-                    km: Number(t.km) || 0,
-                    origem_categoria: t.category || 'Outros',
-                    subcategoria: t.subcategory || null,
-                    litros: Number(t.liters) || null,
-                    preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null,
-                    data: t.date,
-                    observacao: t.note || null
-                };
+            const upd = validTxs.filter(function (t) { return isUUID(t.id); }).map(function (t) {
+                return { id: t.id, user_id: user.id, tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'), valor: Number(t.amount) || 0, km: Number(t.km) || 0, origem_categoria: t.category || 'Outros', subcategoria: t.subcategory || null, litros: Number(t.liters) || null, preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null, data: t.date, observacao: t.note || null };
             });
+            if (upd.length) await sb.from('lancamentos').upsert(upd);
 
-            if (toUpdate.length > 0) {
-                await sb.from('lancamentos').upsert(toUpdate);
+            const news = validTxs.filter(function (t) { return !isUUID(t.id); });
+            if (news.length) {
+                const ins = await sb.from('lancamentos').insert(news.map(function (t) {
+                    return { user_id: user.id, tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'), valor: Number(t.amount) || 0, km: Number(t.km) || 0, origem_categoria: t.category || 'Outros', subcategoria: t.subcategory || null, litros: Number(t.liters) || null, preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null, data: t.date, observacao: t.note || null };
+                })).select();
+                if (ins.data && ins.data.length === news.length) {
+                    syncing = true;
+                    const cur = JSON.parse(localStorage.getItem(KEYS.TX) || '[]');
+                    news.forEach(function (o, i) { const row = ins.data.at(i); if (row) { dbTxIds.add(row.id); const f = cur.find(function (x) { return x.id === o.id; }); if (f) f.id = row.id; } });
+                    origSet(KEYS.TX, JSON.stringify(cur));
+                    if (typeof window.init === 'function') window.init();
+                    syncing = false;
+                }
             }
 
-            const newItems = validTxs.filter(function (t) { return !isUUID(t.id); });
-            if (newItems.length > 0) {
-                const payload = newItems.map(function (t) {
-                    return {
-                        user_id: currentUser.id,
-                        tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'),
-                        valor: Number(t.amount) || 0,
-                        km: Number(t.km) || 0,
-                        origem_categoria: t.category || 'Outros',
-                        subcategoria: t.subcategory || null,
-                        litros: Number(t.liters) || null,
-                        preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null,
-                        data: t.date,
-                        observacao: t.note || null
-                    };
-                });
+            const rawW = JSON.parse(localStorage.getItem(KEYS.WORK) || '{}');
+            const delW = Array.from(dbWorkDates).filter(function (d) { return !Object.prototype.hasOwnProperty.call(rawW, d); });
+            if (delW.length) { await sb.from('jornadas').delete().eq('user_id', user.id).in('data', delW); delW.forEach(function (d) { dbWorkDates.delete(d); }); }
 
-                const resInsert = await sb.from('lancamentos').insert(payload).select();
-                const inserted = resInsert.data;
-                if (inserted && inserted.length === newItems.length) {
-                    isApplyingCloud = true;
-                    const updatedParsed = JSON.parse(localStorage.getItem(KEYS.TX) || 'null');
-                    const updatedList = Array.isArray(updatedParsed) ? updatedParsed : new Array();
-                    newItems.forEach(function (oldItem, idx) {
-const row = inserted.at(idx);
-if (row) {
-knownDbTxIds.add(row.id);
-const found = updatedList.find(function (x) { return x.id === oldItem.id; });
-if (found) found.id = row.id;
-}
-});
-origSetItem(KEYS.TX, JSON.stringify(updatedList));
-if (typeof window.init === 'function') window.init();
-isApplyingCloud = false;
-}
-}
-const rawWork = JSON.parse(localStorage.getItem(KEYS.WORK) || '{}');
-const currentDates = new Set(Object.keys(rawWork));
-const deletedDates = Array.from(knownDbWorkDates).filter(function (d) { return !currentDates.has(d); });
-if (deletedDates.length > 0) {
-await sb.from('jornadas').delete().eq('user_id', currentUser.id).in('data', deletedDates);
-deletedDates.forEach(function (d) { knownDbWorkDates.delete(d); });
-}
-const workRows = Object.keys(rawWork).map(function (date) {
-const info = rawWork[date] || {};
-const isWorked = info.status === 'worked' || info.status === 'trabalhou';
-return {
-user_id: currentUser.id,
-data: date,
-status: isWorked ? 'trabalhou' : 'folga',
-hora_inicio: isWorked && (info.startTime || info.start) ? (info.startTime || info.start) : null,
-hora_termino: isWorked && (info.endTime || info.end) ? (info.endTime || info.end) : null,
-entregas: isWorked ? (Number(info.deliveries != null ? info.deliveries : info.entregas) || 0) : 0
-};
-});
-if (workRows.length > 0) {
-await sb.from('jornadas').upsert(workRows, { onConflict: 'user_id,data' });
-workRows.forEach(function (r) { knownDbWorkDates.add(r.data); });
-}
-await sb.from('configuracoes').upsert({
-user_id: currentUser.id,
-meta_diaria: Number(localStorage.getItem(KEYS.GOAL) || 180),
-meta_mensal: Number(localStorage.getItem(KEYS.MGOAL) || 0),
-ultimo_preco_litro: Number(localStorage.getItem(KEYS.FUEL) || 0) || null,
-foto_perfil: localStorage.getItem(KEYS.AVATAR) || null,
-atualizado_em: new Date().toISOString()
-}, { onConflict: 'user_id' });
-} catch (err) {
-console.error('Erro ao sincronizar:', err);
-}
-}
-function initGuard() {
-const script = document.createElement('script');
-script.src = 'jsdelivr.net';
-script.onload = async function () {
-try {
-sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const resSession = await sb.auth.getSession();
-const session = resSession.data ? resSession.data.session : null;
-if (!session || !session.user) {
-window.location.replace('./login.html');
-return;
-}
-currentUser = session.user;
-injectLogoutButton(currentUser.email);
-await loadCloudToLocal();
-revealApp();
-} catch (e) {
-window.location.replace('./login.html');
-}
-};
-script.onerror = function () {
-window.location.replace('./login.html');
-};
-document.head.appendChild(script);
-}
-if (document.readyState === 'loading') {
-document.addEventListener('DOMContentLoaded', initGuard);
-} else {
-initGuard();
-}
+            const wRows = Object.keys(rawW).map(function (d) {
+                const inf = rawW[d] || {};
+                const ok = inf.status === 'worked' || inf.status === 'trabalhou';
+                return { user_id: user.id, data: d, status: ok ? 'trabalhou' : 'folga', hora_inicio: ok && (inf.startTime || inf.start) ? (inf.startTime || inf.start) : null, hora_termino: ok && (inf.endTime || inf.end) ? (inf.endTime || inf.end) : null, entregas: ok ? (Number(inf.deliveries != null ? inf.deliveries : inf.entregas) || 0) : 0 };
+            });
+            if (wRows.length) { await sb.from('jornadas').upsert(wRows, { onConflict: 'user_id,data' }); wRows.forEach(function (r) { dbWorkDates.add(r.data); }); }
+
+            await sb.from('configuracoes').upsert({ user_id: user.id, meta_diaria: Number(localStorage.getItem(KEYS.GOAL) || 180), meta_mensal: Number(localStorage.getItem(KEYS.MGOAL) || 0), ultimo_preco_litro: Number(localStorage.getItem(KEYS.FUEL) || 0) || null, foto_perfil: localStorage.getItem(KEYS.AVATAR) || null, atualizado_em: new Date().toISOString() }, { onConflict: 'user_id' });
+        } catch (e) { console.error(e); }
+    }
+
+    const sdk = document.createElement('script');
+    sdk.src = SDK_SRC;
+    sdk.onload = async function () {
+        try {
+            sb = window.supabase.createClient(SB_URL, SB_KEY);
+            const res = await sb.auth.getSession();
+            if (!res.data || !res.data.session || !res.data.session.user) { window.location.replace('./login.html'); return; }
+            user = res.data.session.user;
+            addLogout(user.email);
+            await pullCloud();
+            const g = document.getElementById('lukasGuardStyle');
+            if (g) g.remove();
+        } catch (e) { window.location.replace('./login.html'); }
+    };
+sdk.onerror = function () { window.location.replace('./login.html'); };
+document.head.appendChild(sdk);
 })();
