@@ -5,32 +5,31 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0b0f19">
     <title>Lukas PRO — Entrar ou Criar Conta</title>
-    <script src="https://jsdelivr.net"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-        body { min-height: 100vh; background: #0b0f19; color: #f8fafc; display: flex; align-items: center; justify-content: center; padding: 20px; }
-        .card { width: 100%; max-width: 390px; background: #111827; border: 1px solid #1e293b; border-radius: 26px; padding: 28px 24px; box-shadow: 0 20px 45px rgba(0,0,0,0.75); }
-        .logo { width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 16px; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4); color: #fbbf24; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+        body { min-height: 100vh; background: radial-gradient(circle at top, #172033 0%, #0b0f19 70%); color: #f8fafc; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .card { width: 100%; max-width: 390px; background: #111827; border: 1px solid #1e293b; border-radius: 26px; padding: 28px 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.8); }
+        .logo { width: 58px; height: 58px; margin: 0 auto 14px; border-radius: 18px; background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.4); color: #fbbf24; font-size: 26px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
         .title { font-size: 22px; font-weight: 800; text-align: center; display: flex; align-items: center; justify-content: center; gap: 8px; }
         .badge { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 8px; background: rgba(245,158,11,0.18); color: #fbbf24; }
-        .subtitle { margin: 8px 0 20px; font-size: 13px; line-height: 1.45; color: #94a3b8; text-align: center; }
-        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #090d16; border: 1px solid #1e293b; padding: 5px; border-radius: 14px; margin-bottom: 18px; }
-        .tab-btn { border: none; border-radius: 10px; padding: 10px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8; }
+        .subtitle { margin: 8px 0 22px; font-size: 13px; line-height: 1.45; color: #94a3b8; text-align: center; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #090d16; border: 1px solid #1e293b; padding: 5px; border-radius: 16px; margin-bottom: 18px; }
+        .tab-btn { border: none; border-radius: 12px; padding: 11px; font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: #94a3b8; }
         .tab-btn.active-login { background: #f59e0b; color: #090d16; font-weight: 800; }
         .tab-btn.active-register { background: #10b981; color: #090d16; font-weight: 800; }
         .field { margin-bottom: 14px; }
         label { display: block; font-size: 12px; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; }
         .input-wrap { position: relative; }
-        input { width: 100%; background: #090d16; border: 1px solid #334155; border-radius: 12px; padding: 13px 14px; font-size: 14px; color: #ffffff; outline: none; }
+        input { width: 100%; background: #090d16; border: 1px solid #334155; border-radius: 14px; padding: 13px 15px; font-size: 14px; color: #ffffff; outline: none; }
         input:focus { border-color: #f59e0b; }
-        .toggle-pass { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: #1e293b; border: none; color: #cbd5e1; font-size: 11px; font-weight: 700; padding: 6px 9px; border-radius: 8px; cursor: pointer; }
-        .checklist { display: none; background: #090d16; border: 1px solid #1e293b; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: #64748b; }
+        .toggle-pass { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: #1e293b; border: none; color: #cbd5e1; font-size: 11px; font-weight: 700; padding: 6px 10px; border-radius: 9px; cursor: pointer; }
+        .checklist { display: none; background: #090d16; border: 1px solid #1e293b; border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: #64748b; }
         .checklist div { margin: 4px 0; }
         .checklist div.ok { color: #34d399; font-weight: 600; }
-        .msg-box { display: none; border-radius: 12px; padding: 11px; font-size: 12px; font-weight: 600; line-height: 1.4; margin-bottom: 14px; text-align: center; }
+        .msg-box { display: none; border-radius: 12px; padding: 11px; font-size: 12px; font-weight: 600; margin-bottom: 14px; text-align: center; }
         .msg-error { background: rgba(244,63,94,0.15); border: 1px solid rgba(244,63,94,0.35); color: #fda4af; }
         .msg-success { background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.35); color: #6ee7b7; }
-        .submit-btn { width: 100%; border: none; border-radius: 14px; padding: 14px; font-size: 14px; font-weight: 800; cursor: pointer; background: #f59e0b; color: #090d16; }
+        .submit-btn { width: 100%; border: none; border-radius: 15px; padding: 14px; font-size: 14px; font-weight: 800; cursor: pointer; background: #f59e0b; color: #090d16; }
         .submit-btn:disabled { opacity: 0.6; cursor: wait; }
     </style>
 </head>
@@ -39,20 +38,22 @@
         <div class="logo">L</div>
         <h1 class="title">Lukas <span class="badge">PRO</span></h1>
         <p class="subtitle">Controle do Entregador.<br>Entre ou crie sua conta para salvar tudo na nuvem.</p>
+
         <div class="tabs">
-            <button type="button" id="tabLogin" class="tab-btn active-login" onclick="mudarAba('login')">Entrar</button>
-            <button type="button" id="tabRegister" class="tab-btn" onclick="mudarAba('register')">Criar Conta</button>
+            <button type="button" id="tabLogin" class="tab-btn active-login">Entrar</button>
+            <button type="button" id="tabRegister" class="tab-btn">Criar Conta</button>
         </div>
-        <form id="authForm" onsubmit="processarAcesso(event)">
+
+        <form id="authForm">
             <div class="field">
                 <label for="emailInput">Seu E-mail</label>
-                <input type="email" id="emailInput" required placeholder="exemplo@gmail.com" oninput="checarCampos()">
+                <input type="email" id="emailInput" required placeholder="exemplo@gmail.com">
             </div>
             <div class="field">
                 <label for="passwordInput">Sua Senha</label>
                 <div class="input-wrap">
-                    <input type="password" id="passwordInput" required minlength="6" placeholder="Mínimo 6 caracteres" oninput="checarCampos()">
-                    <button type="button" id="togglePassBtn" class="toggle-pass" onclick="alternarSenha()">Mostrar</button>
+                    <input type="password" id="passwordInput" required minlength="6" placeholder="Mínimo 6 caracteres">
+                    <button type="button" id="togglePassBtn" class="toggle-pass">Mostrar</button>
                 </div>
             </div>
             <div id="registerChecklist" class="checklist">
@@ -65,105 +66,105 @@
     </div>
 
     <script>
-        var abaAtual = 'login';
-        var SUPABASE_URL = 'https://supabase.co';
-        var SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
-        var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
-
-        if (sb) {
-            sb.auth.getSession().then(function (res) {
-                if (res.data && res.data.session) {
-                    window.location.replace('./index.html');
-                }
-            });
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.getRegistrations().then(function (r) { r.forEach(function (w) { w.unregister(); }); }).catch(function () {});
         }
 
-        function exibirAviso(texto, sucesso) {
-            var box = document.getElementById('msgBox');
-            box.textContent = texto;
-            box.className = 'msg-box ' + (sucesso ? 'msg-success' : 'msg-error');
-            box.style.display = 'block';
+        const SB_URL = ['https:/', 'bhssxxumarpeysjklnfo.supabase.co'].join('/');
+        const SB_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
+        const SDK_SRC = ['https:/', 'cdn.jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
+
+        let sb = null;
+        let mode = 'login';
+        const tabLogin = document.getElementById('tabLogin');
+        const tabRegister = document.getElementById('tabRegister');
+        const emailInput = document.getElementById('emailInput');
+        const passwordInput = document.getElementById('passwordInput');
+        const registerChecklist = document.getElementById('registerChecklist');
+        const checkEmail = document.getElementById('checkEmail');
+        const checkLength = document.getElementById('checkLength');
+        const msgBox = document.getElementById('msgBox');
+        const submitBtn = document.getElementById('submitBtn');
+
+        function showMsg(text, ok) {
+            msgBox.textContent = text;
+            msgBox.className = 'msg-box ' + (ok ? 'msg-success' : 'msg-error');
+            msgBox.style.display = 'block';
         }
 
-        function checarCampos() {
-            var email = document.getElementById('emailInput').value;
-            var senha = document.getElementById('passwordInput').value;
-            var okEmail = email.indexOf('@') > 0 && email.indexOf('.') > 0;
-            var okSenha = senha.length >= 6;
-            document.getElementById('checkEmail').className = okEmail ? 'ok' : '';
-            document.getElementById('checkEmail').textContent = (okEmail ? '✓ ' : '● ') + 'E-mail válido informado';
-            document.getElementById('checkLength').className = okSenha ? 'ok' : '';
-            document.getElementById('checkLength').textContent = (okSenha ? '✓ ' : '● ') + 'Senha com pelo menos 6 caracteres';
+        function updateChecklist() {
+            const eOk = emailInput.value.includes('@') && emailInput.value.includes('.');
+            const pOk = passwordInput.value.length >= 6;
+            checkEmail.className = eOk ? 'ok' : '';
+            checkEmail.textContent = (eOk ? '✓ ' : '● ') + 'E-mail válido informado';
+            checkLength.className = pOk ? 'ok' : '';
+            checkLength.textContent = (pOk ? '✓ ' : '● ') + 'Senha com pelo menos 6 caracteres';
         }
 
-        function alternarSenha() {
-            var campo = document.getElementById('passwordInput');
-            var botao = document.getElementById('togglePassBtn');
-            var escondido = campo.type === 'password';
-            campo.type = escondido ? 'text' : 'password';
-            botao.textContent = escondido ? 'Ocultar' : 'Mostrar';
-        }
+        emailInput.addEventListener('input', updateChecklist);
+        passwordInput.addEventListener('input', updateChecklist);
 
-        function mudarAba(novaAba) {
-            abaAtual = novaAba;
-            document.getElementById('msgBox').style.display = 'none';
-            var bEntrar = document.getElementById('tabLogin');
-            var bCriar = document.getElementById('tabRegister');
-            var lista = document.getElementById('registerChecklist');
-            var botao = document.getElementById('submitBtn');
+        document.getElementById('togglePassBtn').addEventListener('click', function () {
+            const hide = passwordInput.type === 'password';
+            passwordInput.type = hide ? 'text' : 'password';
+            this.textContent = hide ? 'Ocultar' : 'Mostrar';
+        });
 
-            if (novaAba === 'login') {
-                bEntrar.className = 'tab-btn active-login';
-                bCriar.className = 'tab-btn';
-                lista.style.display = 'none';
-                botao.style.background = '#f59e0b';
-                botao.textContent = 'Entrar no App';
+        function setMode(m) {
+            mode = m;
+            msgBox.style.display = 'none';
+            if (m === 'login') {
+                tabLogin.className = 'tab-btn active-login';
+                tabRegister.className = 'tab-btn';
+                registerChecklist.style.display = 'none';
+                submitBtn.style.background = '#f59e0b';
+                submitBtn.textContent = 'Entrar no App';
             } else {
-                bCriar.className = 'tab-btn active-register';
-                bEntrar.className = 'tab-btn';
-                lista.style.display = 'block';
-                checarCampos();
-                botao.style.background = '#10b981';
-                botao.textContent = 'Criar Conta e Entrar';
+                tabRegister.className = 'tab-btn active-register';
+                tabLogin.className = 'tab-btn';
+                registerChecklist.style.display = 'block';
+                updateChecklist();
+                submitBtn.style.background = '#10b981';
+                submitBtn.textContent = 'Criar Conta e Entrar';
             }
         }
 
-        async function processarAcesso(e) {
+        tabLogin.onclick = function () { setMode('login'); };
+        tabRegister.onclick = function () { setMode('register'); };
+
+        const sdk = document.createElement('script');
+        sdk.src = SDK_SRC;
+        sdk.onload = function () {
+            sb = window.supabase.createClient(SB_URL, SB_KEY);
+            sb.auth.getSession().then(function (res) {
+                if (res.data && res.data.session) window.location.replace('./index.html');
+            });
+        };
+        document.head.appendChild(sdk);
+
+        document.getElementById('authForm').onsubmit = async function (e) {
             e.preventDefault();
-            if (!sb) {
-                exibirAviso('Erro de conexão com o servidor. Recarregue a página.', false);
-                return;
-            }
-            var botao = document.getElementById('submitBtn');
-            var email = document.getElementById('emailInput').value.trim();
-            var password = document.getElementById('passwordInput').value;
-
-            document.getElementById('msgBox').style.display = 'none';
-            botao.disabled = true;
-            botao.textContent = 'Aguarde...';
-
+            if (!sb) { showMsg('Carregando servidor, tente em 2 segundos.', false); return; }
+            msgBox.style.display = 'none';
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Aguarde...';
             try {
-                var resposta = abaAtual === 'login'
-                    ? await sb.auth.signInWithPassword({ email: email, password: password })
-                    : await sb.auth.signUp({ email: email, password: password });
-
-                if (resposta.error) throw resposta.error;
-
-                if (resposta.data && resposta.data.session) {
-                    exibirAviso('Conectado! Abrindo o Lukas PRO...', true);
-                    setTimeout(function () { window.location.replace('./index.html'); }, 350);
-                } else {
-                    exibirAviso('Desative a opção "Confirm email" no painel do Supabase e tente novamente.', false);
-                    botao.disabled = false;
-                    botao.textContent = abaAtual === 'login' ? 'Entrar no App' : 'Criar Conta e Entrar';
+                const creds = { email: emailInput.value.trim(), password: passwordInput.value };
+                const res = mode === 'login' ? await sb.auth.signInWithPassword(creds) : await sb.auth.signUp(creds);
+                if (res.error) throw res.error;
+                if (res.data && res.data.user) {
+                    showMsg('Sucesso! Abrindo o Lukas PRO...', true);
+                    setTimeout(function () { window.location.replace('./index.html'); }, 400);
                 }
-            } catch (erro) {
-                var texto = (erro && erro.message) ? erro.message : 'Erro ao conectar.';
-                if (texto.indexOf('Invalid login') !== -1) texto = 'E-mail ou senha incorretos.';
-                if (texto.indexOf('already registered') !== -1) texto = 'Este e-mail já tem conta. Clique em Entrar.';
-if (texto.indexOf('Password should be') !== -1) texto = 'A senha precisa ter pelo menos 6 caracteres.';
-exibirAviso(texto, false);
-botao.disabled = false;
-botao.textContent = abaAtual === 'login' ? 'Entrar no App' : 'Criar Conta e Entrar';
-}
-}
+            } catch (err) {
+                let msg = (err && err.message) ? err.message : 'Erro ao conectar.';
+                if (msg.includes('Invalid login')) msg = 'E-mail ou senha incorretos.';
+                if (msg.includes('already registered')) msg = 'Este e-mail já tem conta. Clique em Entrar.';
+                showMsg(msg, false);
+                submitBtn.disabled = false;
+                setMode(mode);
+            }
+        };
+    </script>
+</body>
+</html>
