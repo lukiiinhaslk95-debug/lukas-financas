@@ -162,3 +162,9 @@
                 if (msg.indexOf('Invalid login') !== -1) msg = 'E-mail ou senha incorretos.';
                 if (msg.indexOf('Email not confirmed') !== -1) msg = 'Confirme seu e-mail clicando no link enviado para sua caixa de entrada.';
                 if (msg.indexOf('already registered') !== -1) msg = 'Este e-mail já tem conta. Clique em Entrar.';
+             if (msg.indexOf('rate limit') !== -1) msg = 'Limite de e-mails atingido. Aguarde alguns minutos.';
+mostrarMensagem(msg, false);
+btn.disabled = false;
+btn.textContent = modoAtual === 'login' ? 'Entrar no App' : 'Criar Conta';
+}
+}
