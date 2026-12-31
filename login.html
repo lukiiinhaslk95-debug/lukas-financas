@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0b0f19">
     <title>Lukas PRO — Acesso</title>
-    <script src="https://jsdelivr.net"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { min-height: 100vh; background: #0b0f19; color: #f8fafc; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -76,7 +75,11 @@
     <script>
         var telaAtual = 'login';
         var emRecuperacao = window.location.hash.indexOf('type=recovery') !== -1;
-        var sb = window.supabase.createClient('https://supabase.co', 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn');
+        var sb = null;
+
+        var SUPABASE_URL = 'https://supabase.co';
+        var SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
+        var SDK_SRC = 'https://jsdelivr.net';
 
         function exibirAviso(texto, sucesso) {
             var box = document.getElementById('msgBox');
@@ -88,9 +91,9 @@
         function alternarSenha() {
             var campo = document.getElementById('passwordInput');
             var botao = document.getElementById('togglePassBtn');
-            var oculto = campo.type === 'password';
-            campo.type = oculto ? 'text' : 'password';
-            botao.textContent = oculto ? 'Ocultar' : 'Mostrar';
+            var escondido = campo.type === 'password';
+            campo.type = escondido ? 'text' : 'password';
+            botao.textContent = escondido ? 'Ocultar' : 'Mostrar';
         }
 
         function mudarTela(novaTela) {
@@ -167,6 +170,10 @@ sub.innerHTML = 'Escolha uma nova senha de pelo menos 6 caracteres.';
 if (emRecuperacao) {
 mudarTela('recovery');
 }
+var sdk = document.createElement('script');
+sdk.src = SDK_SRC;
+sdk.onload = function () {
+sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 sb.auth.onAuthStateChange(function (event, session) {
 if (event === 'PASSWORD_RECOVERY') {
 emRecuperacao = true;
@@ -176,12 +183,18 @@ window.location.replace('./index.html');
 }
 });
 sb.auth.getSession().then(function (res) {
-if (res.data && res.data.session && !emRecuperacao && telaAtual !== 'recovery') {
+if (res && res.data && res.data.session && !emRecuperacao && telaAtual !== 'recovery') {
 window.location.replace('./index.html');
 }
 });
+};
+document.head.appendChild(sdk);
 async function enviarFormulario(e) {
 e.preventDefault();
+if (!sb) {
+exibirAviso('Conectando ao servidor, aguarde 2 segundos e tente de novo.', false);
+return;
+}
 var btn = document.getElementById('submitBtn');
 var email = document.getElementById('emailInput').value.trim();
 var password = document.getElementById('passwordInput').value;
