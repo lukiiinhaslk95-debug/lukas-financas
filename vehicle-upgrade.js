@@ -80,7 +80,6 @@
         }
     }
 
-    // Atualiza a caixa "Estimativa pela média informada..." com os dados da moto salva
     function updateFuelEstimateBoxes() {
         const v = getVehicle();
         const candidates = document.querySelectorAll('p, div, span');
@@ -112,6 +111,21 @@
         });
     }
 
+    function cleanSettingsButtons() {
+        const modal = document.getElementById('settingsModal');
+        if (!modal) return;
+        modal.querySelectorAll('button').forEach(function (btn) {
+            const txt = (btn.textContent || '').trim();
+            if (
+                txt.indexOf('Fazer Backup (JSON)') !== -1 ||
+                txt.indexOf('Restaurar Backup (JSON)') !== -1 ||
+                txt.indexOf('Restaurar Dados de Exemplo') !== -1
+            ) {
+                btn.style.display = 'none';
+            }
+        });
+    }
+
     function el(tag, css, text) {
         const n = document.createElement(tag);
         if (css) n.style.cssText = css;
@@ -120,6 +134,7 @@
     }
 
     function injectSettingsSection() {
+        cleanSettingsButtons();
         const modal = document.getElementById('settingsModal');
         if (!modal || document.getElementById('lukasVehicleSettings')) return;
 
@@ -199,17 +214,15 @@
             btnElec.style.background = isElec ? '#38bdf8' : 'transparent';
             btnElec.style.color = isElec ? '#090d16' : '#94a3b8';
             fuelGrid.style.display = isElec ? 'none' : 'grid';
-            oilWrap.style.display = isElec ? 'none' : 'grid';
-            resetOilBtn.style.display = isElec ? 'none' : 'block';
-            saveBtn.style.gridColumn = isElec ? 'span 2' : 'span 1';
-        }
-
-        btnComb.onclick = function () { updateTypeUI('combustao'); };
-        btnElec.onclick = function () { updateTypeUI('eletrica'); };
-
-        saveBtn.onclick = function () {
-            const odoVal = Number(document.getElementById('vehOdoInput').value) || 0;
-            const lastOilVal = Number(document.getElementById('vehLastOilInput').value) || 0;
+         oilWrap.style.display = isElec ? 'none' : 'grid';
+resetOilBtn.style.display = isElec ? 'none' : 'block';
+saveBtn.style.gridColumn = isElec ? 'span 2' : 'span 1';
+}
+btnComb.onclick = function () { updateTypeUI('combustao'); };
+btnElec.onclick = function () { updateTypeUI('eletrica'); };
+saveBtn.onclick = function () {
+const odoVal = Number(document.getElementById('vehOdoInput').value) || 0;
+const lastOilVal = Number(document.getElementById('vehLastOilInput').value) || 0;
 saveVehicle({
 name: document.getElementById('vehNameInput').value.trim() || 'Minha Moto',
 type: tempType,
