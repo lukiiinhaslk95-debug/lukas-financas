@@ -2,7 +2,7 @@
     const RESERVE_KEY = 'lukas_emergency_reserve_v1';
     let reserveChartInstance = null;
     let reserveFilter = 'all';
-    let isReserveTabOpen = false;
+    let activeTopView = 'dashboard';
 
     function getReserveList() {
         try {
@@ -39,14 +39,10 @@
         return node;
     }
 
-    // 1. Configura Manutenção Preventiva (caixa normal e reserva) e Manutenção Corretiva (reserva)
     function upgradeCategories() {
         if (typeof CATEGORIES === 'undefined' || !Array.isArray(CATEGORIES.expense)) return;
-
         const maint = CATEGORIES.expense.find(function (c) { return c.id === 'Manutenção'; });
-        if (maint) {
-            maint.label = 'Manutenção Preventiva';
-        }
+        if (maint) maint.label = 'Manutenção Preventiva';
 
         if (!CATEGORIES.expense.some(function (c) { return c.id === 'Manutenção Preventiva (Reserva)'; })) {
             CATEGORIES.expense.splice(2, 0, {
@@ -71,7 +67,6 @@
         }
     }
 
-    // 2. Campo de guardar na reserva dentro do modal de Ganho
     function injectReserveInputInModal() {
         const form = document.getElementById('entryForm');
         const amountWrapper = document.getElementById('amountFieldWrapper');
@@ -141,82 +136,159 @@
         if (incomeBox) {
             incomeBox.style.display = (typeNow === 'income' && !isEditing) ? 'block' : 'none';
         }
-
         const isReserveExpense = typeNow === 'expense' && (catNow === 'Manutenção Corretiva (Reserva)' || catNow === 'Manutenção Preventiva (Reserva)');
         if (resHint) {
             resHint.style.display = isReserveExpense ? 'block' : 'none';
         }
-
-        // Mostra subcategorias (Óleo, Pneu, Relação, Freio...) também na Manutenção Preventiva (Reserva)
         if (maintWrapper && typeNow === 'expense' && catNow === 'Manutenção Preventiva (Reserva)') {
             maintWrapper.classList.remove('hidden');
             if (typeof renderMaintenanceSubGrid === 'function') renderMaintenanceSubGrid();
         }
     }
 
-    // 3. Cria o botão "Reserva de Emergência" ao lado de "Todos"
-    function injectReserveTabButton() {
+    function setupTopNavigation() {
         const filtersBar = document.getElementById('periodFilters');
-        if (!filtersBar || document.getElementById('tabReserveBtn')) return;
+        if (!filtersBar) return;
 
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.id = 'tabReserveBtn';
-        btn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-amber-400';
-        btn.textContent = 'Reserva de Emergência';
+        const allPeriodBtn = filtersBar.querySelector('[data-period="all"]');
+        if (allPeriodBtn) {
+            allPeriodBtn.style.display = 'none';
+        }
 
-        btn.addEventListener('click', openReservePage);
-        filtersBar.appendChild(btn);
+        if (!document.getElementById('tabLaunchesBtn')) {
+            const btnLaunches = document.createElement('button');
+            btnLaunches.type = 'button';
+            btnLaunches.id = 'tabLaunchesBtn';
+            btnLaunches.textContent = 'Lançamentos';
+            btnLaunches.addEventListener('click', openLaunchesPage);
+            filtersBar.appendChild(btnLaunches);
+        }
+
+        if (!document.getElementById('tabReserveBtn')) {
+            const btnReserve = document.createElement('button');
+            btnReserve.type = 'button';
+            btnReserve.id = 'tabReserveBtn';
+            btnReserve.textContent = 'Reserva de Emergência';
+            btnReserve.addEventListener('click', openReservePage);
+            filtersBar.appendChild(btnReserve);
+        }
 
         filtersBar.querySelectorAll('.period-btn').forEach(function (pBtn) {
-            pBtn.addEventListener('click', closeReservePage);
+            if (pBtn.getAttribute('data-period') === 'all') return;
+            if (!pBtn._lukasNavHooked) {
+                pBtn.addEventListener('click', function () {
+                    showDashboardView();
+                });
+                pBtn._lukasNavHooked = true;
+            }
         });
-    }
 
-    function setMainSectionsDisplay(showNormal) {
-        const main = document.querySelector('main');
-        if (!main) return;
-        Array.from(main.children).forEach(function (child) {
-            if (child.id === 'periodFilters' || child.id === 'sectionReservePage') return;
-            child.style.display = showNormal ? '' : 'none';
-        });
-        if (showNormal && typeof switchTab === 'function') {
-            switchTab('history');
+        const historySubBtn = document.getElementById('tabHistory') || document.querySelector('[onclick*="switchTab(\'history\')"]');
+        if (historySubBtn) {
+            historySubBtn.style.display = 'none';
+            const subBar = historySubBtn.parentElement;
+            if (subBar && subBar.classList.contains('grid-cols-3')) {
+                subBar.classList.remove('grid-cols-3');
+                subBar.classList.add('grid-cols-2');
+            }
         }
+
+        updateTopButtonsStyle();
     }
 
-    function openReservePage() {
-        isReserveTabOpen = true;
+    function updateTopButtonsStyle() {
         const filtersBar = document.getElementById('periodFilters');
-        if (filtersBar) {
+        if (!filtersBar) return;
+
+        const inactiveClass = 'px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-slate-300';
+        const activeAmberClass = 'px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition active:scale-95 bg-amber-500 text-slate-950 border border-amber-400 shadow-lg shadow-amber-500/20';
+
+        if (activeTopView !== 'dashboard') {
             filtersBar.querySelectorAll('.period-btn').forEach(function (b) {
-                b.className = 'period-btn px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-slate-300';
+                if (b.getAttribute('data-period') !== 'all') {
+                    b.className = 'period-btn ' + inactiveClass;
+                }
             });
         }
-        const tabBtn = document.getElementById('tabReserveBtn');
-        if (tabBtn) {
-            tabBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition active:scale-95 bg-amber-500 text-slate-950 border border-amber-400 shadow-lg shadow-amber-500/20';
+
+        const btnLaunches = document.getElementById('tabLaunchesBtn');
+        if (btnLaunches) {
+            btnLaunches.className = activeTopView === 'launches' ? activeAmberClass : inactiveClass;
         }
 
-        setMainSectionsDisplay(false);
-        const page = ensureReservePageContainer();
-        page.style.display = 'block';
-        window.renderReserveCard();
-    }
-
-    function closeReservePage() {
-        if (!isReserveTabOpen) return;
-        isReserveTabOpen = false;
-        const tabBtn = document.getElementById('tabReserveBtn');
-        if (tabBtn) {
-            tabBtn.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-amber-400';
-        }
-        const page = document.getElementById('sectionReservePage');
-        if (page) page.style.display = 'none';
-        setMainSectionsDisplay(true);
-    }
-
-    function ensureReservePageContainer() {
+        const btnReserve = document.getElementById('tabReserveBtn');
+        if (btnReserve) {
+         btnReserve.className = activeTopView === 'reserve'
+? activeAmberClass
+: 'px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition active:scale-95 bg-cardbg border border-cardborder text-amber-400';
+}
+}
+function showDashboardView() {
+activeTopView = 'dashboard';
+updateTopButtonsStyle();
+const main = document.querySelector('main');
+const reservePage = document.getElementById('sectionReservePage');
+const historySection = document.getElementById('sectionHistory');
+if (reservePage) reservePage.style.display = 'none';
+if (main) {
+Array.from(main.children).forEach(function (child) {
+if (child.id === 'sectionReservePage' || child.id === 'sectionHistory') return;
+child.style.display = '';
+});
+}
+if (historySection) {
+historySection.style.display = 'none';
+historySection.classList.add('hidden');
+}
+const workSec = document.getElementById('sectionWork');
+const isWorkOpen = workSec && !workSec.classList.contains('hidden');
+if (!isWorkOpen && typeof window.switchTab === 'function') {
+window.switchTab('analysis');
+}
+}
+function openLaunchesPage() {
+activeTopView = 'launches';
+updateTopButtonsStyle();
+if (typeof window.setPeriod === 'function') {
+window.setPeriod('all');
+activeTopView = 'launches';
+updateTopButtonsStyle();
+}
+const main = document.querySelector('main');
+const reservePage = document.getElementById('sectionReservePage');
+const historySection = document.getElementById('sectionHistory');
+if (reservePage) reservePage.style.display = 'none';
+if (main) {
+Array.from(main.children).forEach(function (child) {
+if (child.id === 'periodFilters' || child.id === 'sectionHistory') return;
+child.style.display = 'none';
+});
+}
+if (historySection) {
+historySection.classList.remove('hidden');
+historySection.style.display = 'block';
+}
+if (typeof window.renderHistory === 'function') {
+window.renderHistory();
+}
+}
+function openReservePage() {
+activeTopView = 'reserve';
+updateTopButtonsStyle();
+const main = document.querySelector('main');
+const historySection = document.getElementById('sectionHistory');
+if (historySection) historySection.style.display = 'none';
+if (main) {
+Array.from(main.children).forEach(function (child) {
+if (child.id === 'periodFilters' || child.id === 'sectionReservePage') return;
+child.style.display = 'none';
+});
+}
+const page = ensureReservePageContainer();
+page.style.display = 'block';
+window.renderReserveCard();
+}
+function ensureReservePageContainer() {
 let page = document.getElementById('sectionReservePage');
 if (!page) {
 page = document.createElement('section');
@@ -342,10 +414,9 @@ return ' ' + ctx.label + ': ' + fmtBRL(val) + ' (' + pct + '%)';
 }
 });
 }
-// 4. Renderiza a interface completa da aba Reserva de Emergência
 window.renderReserveCard = function () {
 const page = ensureReservePageContainer();
-if (!isReserveTabOpen) return;
+if (activeTopView !== 'reserve') return;
 const list = getReserveList();
 const totalSaved = list.filter(function (r) { return r.type === 'deposit'; }).reduce(function (acc, r) { return acc + (Number(r.amount) || 0); }, 0);
 const prevSpent = list.filter(function (r) { return r.type === 'expense' && r.subtype === 'preventiva'; }).reduce(function (acc, r) { return acc + (Number(r.amount) || 0); }, 0);
@@ -359,7 +430,6 @@ const pctTag = el('span', 'font-size:11px;font-weight:700;padding:3px 9px;border
 badgeRow.appendChild(lbl);
 badgeRow.appendChild(pctTag);
 const bigVal = el('h2', 'font-size:32px;font-weight:900;margin:4px 0 16px;color:' + (available >= 0 ? '#ffffff' : '#f87171') + ';', fmtBRL(available));
-// 3 Mini Cards: Guardado, Preventiva e Corretiva
 const statsGrid = el('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px;');
 const savedBox = el('div', 'border-radius:14px;background:#090d16;border:1px solid #1e293b;padding:10px;');
 savedBox.appendChild(el('span', 'display:block;font-size:10px;color:#94a3b8;margin-bottom:3px;', 'Guardado'));
@@ -373,7 +443,6 @@ corrBox.appendChild(el('strong', 'font-size:13px;font-weight:800;color:#f87171;'
 statsGrid.appendChild(savedBox);
 statsGrid.appendChild(prevBox);
 statsGrid.appendChild(corrBox);
-// Botão Guardar + Botões Preventiva e Corretiva
 const btnDeposit = el('button', 'width:100%;border:none;border-radius:14px;padding:12px;font-size:13px;font-weight:800;background:#10b981;color:#052e16;cursor:pointer;margin-bottom:8px;', '+ Guardar na Reserva');
 btnDeposit.type = 'button';
 btnDeposit.onclick = openQuickDepositModal;
@@ -381,16 +450,12 @@ const actionsGrid = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8p
 const btnPrev = el('button', 'border:1px solid rgba(56,189,248,0.45);border-radius:14px;padding:11px 8px;font-size:11px;font-weight:800;background:rgba(56,189,248,0.15);color:#7dd3fc;cursor:pointer;', '- Preventiva (Básica)');
 btnPrev.type = 'button';
 btnPrev.onclick = function () {
-if (typeof openEntryModal === 'function') {
-openEntryModal('expense', 'Manutenção Preventiva (Reserva)');
-}
+if (typeof openEntryModal === 'function') openEntryModal('expense', 'Manutenção Preventiva (Reserva)');
 };
 const btnCorr = el('button', 'border:1px solid rgba(244,63,94,0.45);border-radius:14px;padding:11px 8px;font-size:11px;font-weight:800;background:rgba(244,63,94,0.16);color:#fda4af;cursor:pointer;', '- Corretiva (Pesada)');
 btnCorr.type = 'button';
 btnCorr.onclick = function () {
-if (typeof openEntryModal === 'function') {
-openEntryModal('expense', 'Manutenção Corretiva (Reserva)');
-}
+if (typeof openEntryModal === 'function') openEntryModal('expense', 'Manutenção Corretiva (Reserva)');
 };
 actionsGrid.appendChild(btnPrev);
 actionsGrid.appendChild(btnCorr);
@@ -399,7 +464,6 @@ topCard.appendChild(bigVal);
 topCard.appendChild(statsGrid);
 topCard.appendChild(btnDeposit);
 topCard.appendChild(actionsGrid);
-// Card 2: Gráfico de Pizza
 const chartCard = el('div', 'border-radius:24px;background:#111827;border:1px solid #1e293b;padding:18px;margin-bottom:16px;');
 const chartHeader = el('div', 'display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;');
 chartHeader.appendChild(el('h3', 'font-size:14px;font-weight:800;color:#ffffff;margin:0;', 'Distribuição da Reserva'));
@@ -409,7 +473,6 @@ const canvas = document.createElement('canvas');
 canvasWrap.appendChild(canvas);
 chartCard.appendChild(chartHeader);
 chartCard.appendChild(canvasWrap);
-// Card 3: Histórico com filtros
 const histCard = el('div', 'border-radius:24px;background:#111827;border:1px solid #1e293b;padding:18px;');
 const histHeader = el('div', 'display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:14px;flex-wrap:wrap;');
 histHeader.appendChild(el('h3', 'font-size:14px;font-weight:800;color:#ffffff;margin:0;', 'Movimentações da Reserva'));
@@ -482,7 +545,8 @@ drawReservePieChart(canvas, available, prevSpent, corrSpent);
 function hookApp() {
 upgradeCategories();
 injectReserveInputInModal();
-injectReserveTabButton();
+setupTopNavigation();
+showDashboardView();
 if (typeof window.openEntryModal === 'function' && !window.openEntryModal._reserveHooked) {
 const origOpen = window.openEntryModal;
 window.openEntryModal = function () {
@@ -511,6 +575,21 @@ updateReserveModalVisibility();
 };
 window.selectCategory._reserveHooked = true;
 }
+if (typeof window.renderAll === 'function' && !window.renderAll._navHooked) {
+const origRenderAll = window.renderAll;
+window.renderAll = function () {
+origRenderAll.apply(this, arguments);
+if (activeTopView === 'launches') {
+openLaunchesPage();
+} else if (activeTopView === 'reserve') {
+openReservePage();
+} else {
+const historySection = document.getElementById('sectionHistory');
+if (historySection) historySection.style.display = 'none';
+}
+};
+window.renderAll._navHooked = true;
+}
 if (typeof window.handleSaveEntry === 'function' && !window.handleSaveEntry._reserveHooked) {
 const origSave = window.handleSaveEntry;
 window.handleSaveEntry = function (e) {
@@ -522,7 +601,6 @@ const amountVal = parseFloat(document.getElementById('entryAmount').value) || 0;
 const reserveVal = parseFloat((document.getElementById('entryReserveAmount') || {}).value) || 0;
 const dateVal = document.getElementById('entryDate').value;
 const noteVal = document.getElementById('entryNote').value.trim();
-// Caso 1: Manutenção Preventiva ou Corretiva usando a Reserva de Emergência
 if (isNew && typeNow === 'expense' && (catNow === 'Manutenção Corretiva (Reserva)' || catNow === 'Manutenção Preventiva (Reserva)')) {
 e.preventDefault();
 if (amountVal <= 0) {
@@ -542,13 +620,11 @@ note: noteVal || (isPrev ? 'Manutenção preventiva' : 'Manutenção corretiva')
 });
 saveReserveList(list);
 if (typeof closeEntryModal === 'function') closeEntryModal();
-if (isReserveTabOpen) window.renderReserveCard();
+if (activeTopView === 'reserve') window.renderReserveCard();
 if (typeof showToast === 'function') showToast('Descontado da Reserva de Emergência!');
 return;
 }
-// Salvamento normal
 origSave.apply(this, arguments);
-// Caso 2: Ganho com reserva de emergência separada junto
 if (isNew && typeNow === 'income' && amountVal > 0 && reserveVal > 0) {
 const list = getReserveList();
 list.unshift({
@@ -559,7 +635,7 @@ date: dateVal,
 note: catNow ? catNow + (noteVal ? ' — ' + noteVal : '') : noteVal
 });
 saveReserveList(list);
-if (isReserveTabOpen) window.renderReserveCard();
+if (activeTopView === 'reserve') window.renderReserveCard();
 }
 };
 window.handleSaveEntry._reserveHooked = true;
