@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0b0f19">
     <title>Lukas PRO — Entrar ou Criar Conta</title>
+    <script src="https://jsdelivr.net"></script>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
         body { min-height: 100vh; background: radial-gradient(circle at top, #172033 0%, #0b0f19 70%); color: #f8fafc; display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -66,25 +67,16 @@
     </div>
 
     <script>
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.getRegistrations().then(function (r) { r.forEach(function (w) { w.unregister(); }); }).catch(function () {});
-        }
-
-        const SB_URL = 'https://supabase.co';
-        const SB_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
-        const SDK_SRC = 'https://jsdelivr.net';
-
-        let sb = null;
-        let mode = 'login';
-        const tabLogin = document.getElementById('tabLogin');
-        const tabRegister = document.getElementById('tabRegister');
-        const emailInput = document.getElementById('emailInput');
-        const passwordInput = document.getElementById('passwordInput');
-        const registerChecklist = document.getElementById('registerChecklist');
-        const checkEmail = document.getElementById('checkEmail');
-        const checkLength = document.getElementById('checkLength');
-        const msgBox = document.getElementById('msgBox');
-        const submitBtn = document.getElementById('submitBtn');
+        var mode = 'login';
+        var tabLogin = document.getElementById('tabLogin');
+        var tabRegister = document.getElementById('tabRegister');
+        var emailInput = document.getElementById('emailInput');
+        var passwordInput = document.getElementById('passwordInput');
+        var registerChecklist = document.getElementById('registerChecklist');
+        var checkEmail = document.getElementById('checkEmail');
+        var checkLength = document.getElementById('checkLength');
+        var msgBox = document.getElementById('msgBox');
+        var submitBtn = document.getElementById('submitBtn');
 
         function showMsg(text, ok) {
             msgBox.textContent = text;
@@ -93,8 +85,8 @@
         }
 
         function updateChecklist() {
-            const eOk = emailInput.value.includes('@') && emailInput.value.includes('.');
-            const pOk = passwordInput.value.length >= 6;
+            var eOk = emailInput.value.indexOf('@') > 0 && emailInput.value.indexOf('.') > 0;
+            var pOk = passwordInput.value.length >= 6;
             checkEmail.className = eOk ? 'ok' : '';
             checkEmail.textContent = (eOk ? '✓ ' : '● ') + 'E-mail válido informado';
             checkLength.className = pOk ? 'ok' : '';
@@ -104,11 +96,11 @@
         emailInput.addEventListener('input', updateChecklist);
         passwordInput.addEventListener('input', updateChecklist);
 
-        document.getElementById('togglePassBtn').addEventListener('click', function () {
-            const hide = passwordInput.type === 'password';
+        document.getElementById('togglePassBtn').onclick = function () {
+            var hide = passwordInput.type === 'password';
             passwordInput.type = hide ? 'text' : 'password';
             this.textContent = hide ? 'Ocultar' : 'Mostrar';
-        });
+        };
 
         function setMode(m) {
             mode = m;
@@ -132,25 +124,30 @@
         tabLogin.onclick = function () { setMode('login'); };
         tabRegister.onclick = function () { setMode('register'); };
 
-        const sdk = document.createElement('script');
-        sdk.src = SDK_SRC;
-        sdk.onload = function () {
-            sb = window.supabase.createClient(SB_URL, SB_KEY);
+        var SB_URL = 'https://supabase.co';
+        var SB_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
+        var sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+
+        if (sb) {
             sb.auth.getSession().then(function (res) {
-                if (res.data && res.data.session) window.location.replace('./index.html');
+                if (res && res.data && res.data.session) {
+                    window.location.replace('./index.html');
+                }
             });
-        };
-        document.head.appendChild(sdk);
+        }
 
         document.getElementById('authForm').onsubmit = async function (e) {
             e.preventDefault();
-            if (!sb) { showMsg('Carregando servidor, tente em 2 segundos.', false); return; }
+            if (!sb) {
+                showMsg('Erro ao carregar conexão. Recarregue a página.', false);
+                return;
+            }
             msgBox.style.display = 'none';
             submitBtn.disabled = true;
             submitBtn.textContent = 'Aguarde...';
             try {
-                const creds = { email: emailInput.value.trim(), password: passwordInput.value };
-                const res = mode === 'login' ? await sb.auth.signInWithPassword(creds) : await sb.auth.signUp(creds);
+                var creds = { email: emailInput.value.trim(), password: passwordInput.value };
+                var res = mode === 'login' ? await sb.auth.signInWithPassword(creds) : await sb.auth.signUp(creds);
                 if (res.error) throw res.error;
 
                 if (res.data && res.data.session) {
@@ -162,11 +159,11 @@
                     submitBtn.disabled = false;
                 }
             } catch (err) {
-                let msg = (err && err.message) ? err.message : 'Erro ao conectar.';
-                if (msg.includes('Invalid login')) msg = 'E-mail ou senha incorretos.';
-                if (msg.includes('Email not confirmed')) msg = 'Você ainda não confirmou seu e-mail. Abra sua caixa de entrada e clique no link enviado.';
-if (msg.includes('already registered')) msg = 'Este e-mail já tem conta. Clique em Entrar.';
-if (msg.includes('rate limit')) msg = 'Muitos e-mails enviados agora. Aguarde alguns minutos e tente novamente.';
+                var msg = (err && err.message) ? err.message : 'Erro ao conectar.';
+                if (msg.indexOf('Invalid login') !== -1) msg = 'E-mail ou senha incorretos.';
+                if (msg.indexOf('Email not confirmed') !== -1) msg = 'Você ainda não confirmou seu e-mail. Abra sua caixa de entrada e clique no link enviado.';
+                if (msg.indexOf('already registered') !== -1) msg = 'Este e-mail já tem conta. Clique em Entrar.';
+             if (msg.indexOf('rate limit') !== -1) msg = 'Muitos e-mails enviados agora. Aguarde alguns minutos e tente novamente.';
 showMsg(msg, false);
 submitBtn.disabled = false;
 setMode(mode);
