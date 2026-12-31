@@ -1,5 +1,5 @@
  (function () {
-    const SUPABASE_URL = 'https://supabase.co';
+    const SUPABASE_URL = 'https://' + 'bhssxxumarpeysjklnfo.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
 
     const KEYS = {
@@ -21,7 +21,6 @@
 
     const isUUID = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || ''));
 
-    // Intercepta alterações para salvar automaticamente no Supabase
     const origSetItem = localStorage.setItem.bind(localStorage);
     const origRemoveItem = localStorage.removeItem.bind(localStorage);
 
@@ -171,7 +170,6 @@
                     font-size: 14px;
                     color: #ffffff;
                     outline: none;
-                    transition: border-color 0.2s;
                 }
                 .lk-input:focus {
                     border-color: #f59e0b;
@@ -199,10 +197,6 @@
                     background: #f59e0b;
                     color: #090d16;
                     margin-top: 4px;
-                    transition: transform 0.15s, opacity 0.2s;
-                }
-                .lk-submit:active {
-                    transform: scale(0.98);
                 }
                 .lk-submit:disabled {
                     opacity: 0.6;
@@ -250,12 +244,12 @@
             `;
             document.body.appendChild(screen);
 
-const tabLogin = document.getElementById('lukasTabLogin');
-const tabRegister = document.getElementById('lukasTabRegister');
-const submitBtn = document.getElementById('lukasAuthSubmit');
-const msgBox = document.getElementById('lukasAuthMsg');
-function switchAuthMode(mode) {
-authMode = mode;
+            const tabLogin = document.getElementById('lukasTabLogin');
+            const tabRegister = document.getElementById('lukasTabRegister');
+            const submitBtn = document.getElementById('lukasAuthSubmit');
+            const msgBox = document.getElementById('lukasAuthMsg');
+
+            function switchAuthMode(mode) {authMode = mode;
 msgBox.style.display = 'none';
 if (mode === 'login') {
 tabLogin.className = 'lk-tab active-login';
@@ -332,7 +326,7 @@ setAppVisibility(false);
 async function onUserLoggedIn(user) {
 currentUser = user;
 const emailLabel = document.getElementById('lukasLoggedUserEmail');
-if (emailLabel) emailLabel.textContent = Conta: ${user.email};
+if (emailLabel) emailLabel.textContent = 'Conta: ' + user.email;
 await loadCloudToLocal();
 setAppVisibility(true);
 }
@@ -340,12 +334,10 @@ async function loadCloudToLocal() {
 if (!sb || !currentUser) return;
 isApplyingCloud = true;
 try {
-const [txRes, workRes, cfgRes] = await Promise.all([
-sb.from('lancamentos').select('').eq('user_id', currentUser.id).order('data', { ascending: false }).order('criado_em', { ascending: false }),
-sb.from('jornadas').select('').eq('user_id', currentUser.id),
-sb.from('configuracoes').select('*').eq('user_id', currentUser.id).maybeSingle()
-]);
-const dbTxs = txRes.data || [];
+const txRes = await sb.from('lancamentos').select('').eq('user_id', currentUser.id).order('data', { ascending: false }).order('criado_em', { ascending: false });
+const workRes = await sb.from('jornadas').select('').eq('user_id', currentUser.id);
+const cfgRes = await sb.from('configuracoes').select('*').eq('user_id', currentUser.id).maybeSingle();
+const dbTxs = Array.isArray(txRes.data) ? txRes.data : new Array();
 knownDbTxIds = new Set(dbTxs.map((r) => r.id));
 const mappedTxs = dbTxs.map((r) => ({
 id: r.id,
@@ -359,7 +351,7 @@ date: r.data,
 note: r.observacao || ''
 }));
 origSetItem(KEYS.TX, JSON.stringify(mappedTxs));
-const dbWork = workRes.data || [];
+const dbWork = Array.isArray(workRes.data) ? workRes.data : new Array();
 knownDbWorkDates = new Set(dbWork.map((r) => r.data));
 const mappedWork = {};
 dbWork.forEach((r) => {
@@ -395,10 +387,11 @@ isApplyingCloud = false;
 async function syncLocalToCloud() {
 if (!sb || !currentUser) return;
 try {
-const rawTxs = JSON.parse(localStorage.getItem(KEYS.TX) || '[]');
+const parsedTxs = JSON.parse(localStorage.getItem(KEYS.TX) || 'null');
+const rawTxs = Array.isArray(parsedTxs) ? parsedTxs : new Array();
 const validTxs = rawTxs.filter((t) => !String(t.id || '').startsWith('ex'));
 const currentUUIDs = new Set(validTxs.filter((t) => isUUID(t.id)).map((t) => t.id));
-const deletedIds = [...knownDbTxIds].filter((id) => !currentUUIDs.has(id));
+const deletedIds = Array.from(knownDbTxIds).filter((id) => !currentUUIDs.has(id));
 if (deletedIds.length > 0) {
 await sb.from('lancamentos').delete().in('id', deletedIds);
 deletedIds.forEach((id) => knownDbTxIds.delete(id));
@@ -433,10 +426,12 @@ preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount /
 data: t.date,
 observacao: t.note || null
 }));
-const { data: inserted } = await sb.from('lancamentos').insert(payload).select();
+const resInsert = await sb.from('lancamentos').insert(payload).select();
+const inserted = resInsert.data;
 if (inserted && inserted.length === newItems.length) {
 isApplyingCloud = true;
-const updatedList = JSON.parse(localStorage.getItem(KEYS.TX) || '[]');
+const updatedParsed = JSON.parse(localStorage.getItem(KEYS.TX) || 'null');
+const updatedList = Array.isArray(updatedParsed) ? updatedParsed : new Array();
 newItems.forEach((oldItem, idx) => {
 const newUuid = inserted[idx].id;
 knownDbTxIds.add(newUuid);
@@ -450,12 +445,14 @@ isApplyingCloud = false;
 }
 const rawWork = JSON.parse(localStorage.getItem(KEYS.WORK) || '{}');
 const currentDates = new Set(Object.keys(rawWork));
-const deletedDates = [...knownDbWorkDates].filter((d) => !currentDates.has(d));
+const deletedDates = Array.from(knownDbWorkDates).filter((d) => !currentDates.has(d));
 if (deletedDates.length > 0) {
 await sb.from('jornadas').delete().eq('user_id', currentUser.id).in('data', deletedDates);
 deletedDates.forEach((d) => knownDbWorkDates.delete(d));
 }
-const workRows = Object.entries(rawWork).map(([date, info]) => {
+const workRows = Object.entries(rawWork).map((entry) => {
+const date = entry[0];
+const info = entry[1];
 const isWorked = info.status === 'worked' || info.status === 'trabalhou';
 return {
 user_id: currentUser.id,
@@ -485,12 +482,13 @@ console.error('Erro ao sincronizar:', err);
 function startAuthFlow() {
 injectStylesAndAuthUI();
 const script = document.createElement('script');
-script.src = 'jsdelivr.net';
+script.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
 script.onload = async () => {
 sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const { data } = await sb.auth.getSession();
-if (data && data.session && data.session.user) {
-await onUserLoggedIn(data.session.user);
+const resSession = await sb.auth.getSession();
+const session = resSession.data ? resSession.data.session : null;
+if (session && session.user) {
+await onUserLoggedIn(session.user);
 } else {
 document.getElementById('lkLoadingBox').style.display = 'none';
 document.getElementById('lkFormWrapper').style.display = 'block';
