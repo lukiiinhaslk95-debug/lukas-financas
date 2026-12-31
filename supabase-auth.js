@@ -22,7 +22,7 @@
         RESERVE: 'lukas_emergency_reserve_v1'
     };
 
-    const INACTIVITY_LIMIT_MS = 15 * 60 * 1000; // 15 minutos fora do app
+    const INACTIVITY_LIMIT_MS = 15 * 60 * 1000;
     const LAST_ACTIVE_KEY = 'lukas_last_active_ts';
 
     let sb = null;
@@ -117,6 +117,30 @@
         last.parentElement.appendChild(box);
     }
 
+    function parseReserveRow(r) {
+        if (r.tipo === 'deposito') {
+            return { id: r.id, type: 'deposit', amount: Number(r.valor) || 0, date: r.data, note: r.observacao || '' };
+        }
+        const obs = String(r.observacao || '');
+        if (obs.startsWith('[Preventiva')) {
+            const endIdx = obs.indexOf(']');
+            const header = endIdx > 0 ? obs.slice(1, endIdx) : 'Preventiva';
+            const sub = header.includes('•') ? header.split('•')[1].trim() : '';
+            const cleanNote = endIdx > 0 ? obs.slice(endIdx + 1).trim() : obs;
+            return { id: r.id, type: 'expense', subtype: 'preventiva', subcategory: sub, amount: Number(r.valor) || 0, date: r.data, note: cleanNote };
+        }
+        return { id: r.id, type: 'expense', subtype: 'corretiva', subcategory: '', amount: Number(r.valor) || 0, date: r.data, note: obs };
+    }
+
+    function formatReserveObs(r) {
+        if (r.type === 'deposit') return r.note || null;
+        if (r.subtype === 'preventiva') {
+            const prefix = '[Preventiva' + (r.subcategory ? ' • ' + r.subcategory : '') + ']';
+            return r.note ? (prefix + ' ' + r.note) : prefix;
+        }
+        return r.note || null;
+    }
+
     async function pullCloud() {
         syncing = true;
         try {
@@ -141,9 +165,7 @@
 
             const rvs = Array.isArray(rvRes.data) ? rvRes.data : [];
             dbReserveIds = new Set(rvs.map(function (r) { return r.id; }));
-            origSet(KEYS.RESERVE, JSON.stringify(rvs.map(function (r) {
-                return { id: r.id, type: r.tipo === 'deposito' ? 'deposit' : 'expense', amount: Number(r.valor) || 0, date: r.data, note: r.observacao || '' };
-            })));
+            origSet(KEYS.RESERVE, JSON.stringify(rvs.map(parseReserveRow)));
 
             const cfg = cfRes.data;
             origSet(KEYS.GOAL, String(cfg && cfg.meta_diaria != null ? cfg.meta_diaria : 180));
@@ -174,21 +196,20 @@
 
             const news = validTxs.filter(function (t) { return !isUUID(t.id); });
             if (news.length) {
-                const ins = await sb.from('lancamentos').insert(news.map(function (t) {
-                    return { user_id: user.id, tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'), valor: Number(t.amount) || 0, km: Number(t.km) || 0, origem_categoria: t.category || 'Outros', subcategoria: t.subcategory || null, litros: Number(t.liters) || null, preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null, data: t.date, observacao: t.note || null };
-                })).select();
-                if (ins.data && ins.data.length === news.length) {
-                    syncing = true;
-                    const cur = JSON.parse(localStorage.getItem(KEYS.TX) || '[]');
-                    news.forEach(function (o, i) { const row = ins.data.at(i); if (row) { dbTxIds.add(row.id); const f = cur.find(function (x) { return x.id === o.id; }); if (f) f.id = row.id; } });
-                    origSet(KEYS.TX, JSON.stringify(cur));
-                    if (typeof window.init === 'function') window.init();
-                    syncing = false;
-                }
-            }
-
-            const rawW = JSON.parse(localStorage.getItem(KEYS.WORK) || '{}');
-         const delW = Array.from(dbWorkDates).filter(function (d) { return !Object.prototype.hasOwnProperty.call(rawW, d); });
+const ins = await sb.from('lancamentos').insert(news.map(function (t) {
+return { user_id: user.id, tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'), valor: Number(t.amount) || 0, km: Number(t.km) || 0, origem_categoria: t.category || 'Outros', subcategoria: t.subcategory || null, litros: Number(t.liters) || null, preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null, data: t.date, observacao: t.note || null };
+})).select();
+if (ins.data && ins.data.length === news.length) {
+syncing = true;
+const cur = JSON.parse(localStorage.getItem(KEYS.TX) || '[]');
+news.forEach(function (o, i) { const row = ins.data.at(i); if (row) { dbTxIds.add(row.id); const f = cur.find(function (x) { return x.id === o.id; }); if (f) f.id = row.id; } });
+origSet(KEYS.TX, JSON.stringify(cur));
+if (typeof window.init === 'function') window.init();
+syncing = false;
+}
+}
+const rawW = JSON.parse(localStorage.getItem(KEYS.WORK) || '{}');
+const delW = Array.from(dbWorkDates).filter(function (d) { return !Object.prototype.hasOwnProperty.call(rawW, d); });
 if (delW.length) { await sb.from('jornadas').delete().eq('user_id', user.id).in('data', delW); delW.forEach(function (d) { dbWorkDates.delete(d); }); }
 const wRows = Object.keys(rawW).map(function (d) {
 const inf = rawW[d] || {};
@@ -204,7 +225,7 @@ if (delR.length) { await sb.from('reserva_emergencia').delete().in('id', delR); 
 const newR = validR.filter(function (r) { return !isUUID(r.id); });
 if (newR.length) {
 const insR = await sb.from('reserva_emergencia').insert(newR.map(function (r) {
-return { user_id: user.id, tipo: r.type === 'deposit' ? 'deposito' : 'gasto_corretivo', valor: Number(r.amount) || 0, data: r.date, observacao: r.note || null };
+return { user_id: user.id, tipo: r.type === 'deposit' ? 'deposito' : 'gasto_corretivo', valor: Number(r.amount) || 0, data: r.date, observacao: formatReserveObs(r) };
 })).select();
 if (insR.data && insR.data.length === newR.length) {
 syncing = true;
