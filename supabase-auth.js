@@ -1,4 +1,4 @@
-(function () {
+ (function () {
     const SUPABASE_URL = 'https://supabase.co';
     const SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
 
@@ -21,7 +21,7 @@
 
     const isUUID = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || ''));
 
-    // Intercepta alterações no localStorage para salvar automaticamente no Supabase
+    // Intercepta alterações para salvar automaticamente no Supabase
     const origSetItem = localStorage.setItem.bind(localStorage);
     const origRemoveItem = localStorage.removeItem.bind(localStorage);
 
@@ -44,169 +44,310 @@
         syncTimer = setTimeout(syncLocalToCloud, 700);
     }
 
-    function injectAuthUI() {
-        if (document.getElementById('lukasAuthOverlay')) return;
+    function setAppVisibility(showApp) {
+        const appRoot = document.querySelector('.max-w-lg');
+        const floatingBtns = document.querySelector('.fixed.bottom-5');
+        const authScreen = document.getElementById('lukasAuthScreen');
 
-        const overlay = document.createElement('div');
-        overlay.id = 'lukasAuthOverlay';
-        overlay.className = 'fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#0b0f19]';
-        overlay.innerHTML = `
-            <div class="w-full max-w-sm bg-[#111827] border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
-                <div class="text-center space-y-1.5">
-                    <div class="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-2 text-2xl font-black">
-                        L
-                    </div>
-                    <h1 class="text-xl font-extrabold text-white flex items-center justify-center gap-1.5">
-                        Lukas <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400">PRO</span>
-                    </h1>
-                    <p id="lukasAuthSubtitle" class="text-xs text-slate-400">Entre na sua conta para acessar seus dados salvos na nuvem.</p>
-                </div>
+        if (appRoot) appRoot.style.display = showApp ? '' : 'none';
+        if (floatingBtns) floatingBtns.style.display = showApp ? '' : 'none';
+        if (authScreen) authScreen.style.display = showApp ? 'none' : 'flex';
+    }
 
-                <div id="lukasAuthTabs" class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-950 border border-slate-800">
-                    <button type="button" id="lukasTabLogin" class="py-2.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 shadow transition">
-                        Entrar
-                    </button>
-                    <button type="button" id="lukasTabRegister" class="py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition">
-                        Criar Conta
-                    </button>
-                </div>
-
-                <form id="lukasAuthForm" class="space-y-3.5">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">E-mail</label>
-                        <input type="email" id="lukasAuthEmail" required placeholder="seuemail@gmail.com"
-                            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl px-4 py-3 text-sm text-white outline-none transition">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Senha</label>
-                        <input type="password" id="lukasAuthPassword" required minlength="6" placeholder="Mínimo 6 caracteres"
-                            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-2xl px-4 py-3 text-sm text-white outline-none transition">
-                    </div>
-
-                    <div id="lukasAuthMsg" class="hidden rounded-xl bg-rose-500/15 border border-rose-500/30 p-3 text-xs text-rose-300 font-medium"></div>
-
-                    <button type="submit" id="lukasAuthSubmit" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-extrabold shadow-lg transition active:scale-95">
-                        Entrar no App
-                    </button>
-                </form>
-            </div>
-        `;
-        document.body.appendChild(overlay);
-
-        const tabLogin = document.getElementById('lukasTabLogin');
-        const tabRegister = document.getElementById('lukasTabRegister');
-        const submitBtn = document.getElementById('lukasAuthSubmit');
-        const msgBox = document.getElementById('lukasAuthMsg');
-
-        function switchAuthMode(mode) {
-            authMode = mode;
-            msgBox.classList.add('hidden');
-            if (mode === 'login') {
-                tabLogin.className = 'py-2.5 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 shadow transition';
-                tabRegister.className = 'py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition';
-                submitBtn.textContent = 'Entrar no App';
-            } else {
-                tabRegister.className = 'py-2.5 rounded-xl text-xs font-extrabold bg-emerald-500 text-slate-950 shadow transition';
-                tabLogin.className = 'py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:text-white transition';
-                submitBtn.textContent = 'Criar Conta e Entrar';
-            }
+    function injectStylesAndAuthUI() {
+        if (!document.getElementById('lukasAuthStyles')) {
+            const style = document.createElement('style');
+            style.id = 'lukasAuthStyles';
+            style.textContent = `
+                #lukasAuthScreen {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 99999;
+                    background: radial-gradient(circle at top, #172033 0%, #0b0f19 65%);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 20px;
+                    font-family: system-ui, -apple-system, sans-serif;
+                    overflow-y: auto;
+                }
+                .lk-card {
+                    width: 100%;
+                    max-width: 390px;
+                    background: #111827;
+                    border: 1px solid #1e293b;
+                    border-radius: 26px;
+                    padding: 28px 24px;
+                    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+                }
+                .lk-logo {
+                    width: 58px;
+                    height: 58px;
+                    margin: 0 auto 14px;
+                    border-radius: 18px;
+                    background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(245, 158, 11, 0.06));
+                    border: 1px solid rgba(245, 158, 11, 0.4);
+                    color: #fbbf24;
+                    font-size: 26px;
+                    font-weight: 900;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .lk-title {
+                    margin: 0;
+                    font-size: 22px;
+                    font-weight: 800;
+                    color: #ffffff;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                }
+                .lk-badge {
+                    font-size: 11px;
+                    font-weight: 800;
+                    padding: 3px 8px;
+                    border-radius: 8px;
+                    background: rgba(245, 158, 11, 0.18);
+                    color: #fbbf24;
+                    letter-spacing: 0.5px;
+                }
+                .lk-subtitle {
+                    margin: 8px 0 22px;
+                    font-size: 13px;
+                    line-height: 1.45;
+                    color: #94a3b8;
+                    text-align: center;
+                }
+                .lk-tabs {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 6px;
+                    background: #090d16;
+                    border: 1px solid #1e293b;
+                    padding: 5px;
+                    border-radius: 16px;
+                    margin-bottom: 18px;
+                }
+                .lk-tab {
+                    border: none;
+                    border-radius: 12px;
+                    padding: 10px;
+                    font-size: 13px;
+                    font-weight: 700;
+                    cursor: pointer;
+                    transition: all 0.2s;
+                    background: transparent;
+                    color: #94a3b8;
+                }
+                .lk-tab.active-login {
+                    background: #f59e0b;
+                    color: #090d16;
+                    font-weight: 800;
+                }
+                .lk-tab.active-register {
+                    background: #10b981;
+                    color: #090d16;
+                    font-weight: 800;
+                }
+                .lk-field {
+                    margin-bottom: 14px;
+                }
+                .lk-label {
+                    display: block;
+                    font-size: 12px;
+                    font-weight: 600;
+                    color: #cbd5e1;
+                    margin-bottom: 6px;
+                }
+                .lk-input {
+                    width: 100%;
+                    box-sizing: border-box;
+                    background: #090d16;
+                    border: 1px solid #334155;
+                    border-radius: 14px;
+                    padding: 13px 15px;
+                    font-size: 14px;
+                    color: #ffffff;
+                    outline: none;
+                    transition: border-color 0.2s;
+                }
+                .lk-input:focus {
+                    border-color: #f59e0b;
+                }
+                .lk-error {
+                    display: none;
+                    background: rgba(244, 63, 94, 0.14);
+                    border: 1px solid rgba(244, 63, 94, 0.35);
+                    color: #fda4af;
+                    font-size: 12px;
+                    font-weight: 600;
+                    padding: 10px 12px;
+                    border-radius: 12px;
+                    margin-bottom: 14px;
+                    text-align: center;
+                }
+                .lk-submit {
+                    width: 100%;
+                    border: none;
+                    border-radius: 15px;
+                    padding: 14px;
+                    font-size: 14px;
+                    font-weight: 800;
+                    cursor: pointer;
+                    background: #f59e0b;
+                    color: #090d16;
+                    margin-top: 4px;
+                    transition: transform 0.15s, opacity 0.2s;
+                }
+                .lk-submit:active {
+                    transform: scale(0.98);
+                }
+                .lk-submit:disabled {
+                    opacity: 0.6;
+                    cursor: wait;
+                }
+            `;
+            document.head.appendChild(style);
         }
 
-        tabLogin.onclick = () => switchAuthMode('login');
-        tabRegister.onclick = () => switchAuthMode('register');
+        if (!document.getElementById('lukasAuthScreen')) {
+            const screen = document.createElement('div');
+            screen.id = 'lukasAuthScreen';
+            screen.innerHTML = `
+                <div class="lk-card">
+                    <div class="lk-logo">L</div>
+                    <h1 class="lk-title">Lukas <span class="lk-badge">PRO</span></h1>
+                    <p class="lk-subtitle">Controle do Entregador.<br>Entre ou crie sua conta para salvar seus dados na nuvem.</p>
 
-        document.getElementById('lukasAuthForm').onsubmit = async (e) => {
-            e.preventDefault();
-            if (!sb) return;
-            const email = document.getElementById('lukasAuthEmail').value.trim();
-            const password = document.getElementById('lukasAuthPassword').value;
+                    <div id="lkLoadingBox" style="text-align:center; padding: 18px 0; color: #94a3b8; font-size: 13px;">
+                        Conectando ao servidor...
+                    </div>
 
-            msgBox.classList.add('hidden');
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Aguarde...';
+                    <div id="lkFormWrapper" style="display:none;">
+                        <div class="lk-tabs">
+                            <button type="button" id="lukasTabLogin" class="lk-tab active-login">Entrar</button>
+                            <button type="button" id="lukasTabRegister" class="lk-tab">Criar Conta</button>
+                        </div>
 
-            try {
-                let res;
-                if (authMode === 'login') {
-                    res = await sb.auth.signInWithPassword({ email, password });
-                } else {
-                    res = await sb.auth.signUp({ email, password });
-                }
+                        <form id="lukasAuthForm">
+                            <div class="lk-field">
+                                <label class="lk-label" for="lukasAuthEmail">Seu E-mail</label>
+                                <input class="lk-input" type="email" id="lukasAuthEmail" required placeholder="exemplo@gmail.com">
+                            </div>
+                            <div class="lk-field">
+                                <label class="lk-label" for="lukasAuthPassword">Sua Senha</label>
+                                <input class="lk-input" type="password" id="lukasAuthPassword" required minlength="6" placeholder="Mínimo 6 caracteres">
+                            </div>
 
-                if (res.error) throw res.error;
+                            <div id="lukasAuthMsg" class="lk-error"></div>
 
-                if (res.data && res.data.user) {
-                    await onUserLoggedIn(res.data.user);
-                }
-            } catch (err) {
-                let texto = err.message || 'Erro ao acessar conta.';
-                if (texto.includes('Invalid login')) texto = 'E-mail ou senha incorretos.';
-                if (texto.includes('already registered')) texto = 'Este e-mail já tem conta. Clique em "Entrar".';
-                msgBox.textContent = texto;
-                msgBox.classList.remove('hidden');
-            } finally {
-                submitBtn.disabled = false;
-                switchAuthMode(authMode);
-            }
-        };
+                            <button type="submit" id="lukasAuthSubmit" class="lk-submit">Entrar no App</button>
+                        </form>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(screen);
 
-        injectLogoutButton();
-    }
+const tabLogin = document.getElementById('lukasTabLogin');
+const tabRegister = document.getElementById('lukasTabRegister');
+const submitBtn = document.getElementById('lukasAuthSubmit');
+const msgBox = document.getElementById('lukasAuthMsg');
+function switchAuthMode(mode) {
+authMode = mode;
+msgBox.style.display = 'none';
+if (mode === 'login') {
+tabLogin.className = 'lk-tab active-login';
+tabRegister.className = 'lk-tab';
+submitBtn.style.background = '#f59e0b';
+submitBtn.textContent = 'Entrar no App';
+} else {
+tabRegister.className = 'lk-tab active-register';
+tabLogin.className = 'lk-tab';
+submitBtn.style.background = '#10b981';
+submitBtn.textContent = 'Criar Conta e Entrar';
+}
+}
+tabLogin.onclick = () => switchAuthMode('login');
+tabRegister.onclick = () => switchAuthMode('register');
+document.getElementById('lukasAuthForm').onsubmit = async (e) => {
+e.preventDefault();
+if (!sb) return;
+const email = document.getElementById('lukasAuthEmail').value.trim();
+const password = document.getElementById('lukasAuthPassword').value;
+msgBox.style.display = 'none';
+submitBtn.disabled = true;
+submitBtn.textContent = 'Aguarde...';
+try {
+const res = authMode === 'login'
+? await sb.auth.signInWithPassword({ email, password })
+: await sb.auth.signUp({ email, password });
+if (res.error) throw res.error;
+if (res.data && res.data.user) {
+await onUserLoggedIn(res.data.user);
+}
+} catch (err) {
+let texto = err.message || 'Erro ao acessar conta.';
+if (texto.includes('Invalid login')) texto = 'E-mail ou senha incorretos.';
+if (texto.includes('already registered')) texto = 'Este e-mail já tem conta. Clique em "Entrar".';
+msgBox.textContent = texto;
+msgBox.style.display = 'block';
+} finally {
+submitBtn.disabled = false;
+switchAuthMode(authMode);
+}
+};
+}
+setAppVisibility(false);
+injectLogoutButton();
+}
+function injectLogoutButton() {
+const settingsModal = document.getElementById('settingsModal');
+if (!settingsModal || document.getElementById('lukasLogoutBox')) return;
+const container = settingsModal.querySelector('.space-y-2\.5');
+if (!container) return;
+const box = document.createElement('div');
+box.id = 'lukasLogoutBox';
+box.style.cssText = 'padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 8px;';
+box.innerHTML = `
+Sair da Conta
 
-    function injectLogoutButton() {
-        const settingsModal = document.getElementById('settingsModal');
-        if (!settingsModal || document.getElementById('lukasLogoutBox')) return;
-        const container = settingsModal.querySelector('.space-y-2\\.5');
-        if (!container) return;
-
-        const box = document.createElement('div');
-        box.id = 'lukasLogoutBox';
-        box.className = 'pt-2 border-t border-slate-800 space-y-2';
-        box.innerHTML = `
-            <p id="lukasLoggedUserEmail" class="text-[11px] text-slate-400 text-center truncate"></p>
-            <button type="button" id="lukasLogoutBtn" class="w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-sm font-bold transition active:scale-95">
-                Sair da Conta
-            </button>
-        `;
-        container.appendChild(box);
-
-        document.getElementById('lukasLogoutBtn').onclick = async () => {
-            if (sb) await sb.auth.signOut();
-            currentUser = null;
-            knownDbTxIds.clear();
-            knownDbWorkDates.clear();
-            isApplyingCloud = true;
-            Object.values(KEYS).forEach((k) => origRemoveItem(k));
-            isApplyingCloud = false;
-            if (typeof closeSettingsModal === 'function') closeSettingsModal();
-            document.getElementById('lukasAuthOverlay').classList.remove('hidden');
-        };
-    }
-
-    async function onUserLoggedIn(user) {
-        currentUser = user;
-        const emailLabel = document.getElementById('lukasLoggedUserEmail');
-        if (emailLabel) emailLabel.textContent = `Conectado: ${user.email}`;
-
-        await loadCloudToLocal();
-        document.getElementById('lukasAuthOverlay').classList.add('hidden');
-    }
-
-    async function loadCloudToLocal() {
-        if (!sb || !currentUser) return;
-        isApplyingCloud = true;
-
-        try {
-            const [txRes, workRes, cfgRes] = await Promise.all([
-                sb.from('lancamentos').select('*').eq('user_id', currentUser.id).order('data', { ascending: false }).order('criado_em', { ascending: false }),
-                sb.from('jornadas').select('*').eq('user_id', currentUser.id),
-                sb.from('configuracoes').select('*').eq('user_id', currentUser.id).maybeSingle()
-            ]);
-
-            // 1. Lançamentos
-            const dbTxs = txRes.data || [];
-            knownDbTxIds = new Set(dbTxs.map((r) => r.id));
-            const mappedTxs = dbTxs.map((r) => ({
+`;
+container.appendChild(box);
+document.getElementById('lukasLogoutBtn').onclick = async () => {
+if (sb) await sb.auth.signOut();
+currentUser = null;
+knownDbTxIds.clear();
+knownDbWorkDates.clear();
+isApplyingCloud = true;
+Object.values(KEYS).forEach((k) => origRemoveItem(k));
+isApplyingCloud = false;
+if (typeof closeSettingsModal === 'function') closeSettingsModal();
+document.getElementById('lkLoadingBox').style.display = 'none';
+document.getElementById('lkFormWrapper').style.display = 'block';
+setAppVisibility(false);
+};
+}
+async function onUserLoggedIn(user) {
+currentUser = user;
+const emailLabel = document.getElementById('lukasLoggedUserEmail');
+if (emailLabel) emailLabel.textContent = Conta: ${user.email};
+await loadCloudToLocal();
+setAppVisibility(true);
+}
+async function loadCloudToLocal() {
+if (!sb || !currentUser) return;
+isApplyingCloud = true;
+try {
+const [txRes, workRes, cfgRes] = await Promise.all([
+sb.from('lancamentos').select('').eq('user_id', currentUser.id).order('data', { ascending: false }).order('criado_em', { ascending: false }),
+sb.from('jornadas').select('').eq('user_id', currentUser.id),
+sb.from('configuracoes').select('*').eq('user_id', currentUser.id).maybeSingle()
+]);
+const dbTxs = txRes.data || [];
+knownDbTxIds = new Set(dbTxs.map((r) => r.id));
+const mappedTxs = dbTxs.map((r) => ({
 id: r.id,
 type: r.tipo === 'ganho' ? 'income' : (r.tipo === 'km' ? 'km' : 'expense'),
 category: r.origem_categoria || 'Outros',
@@ -218,7 +359,6 @@ date: r.data,
 note: r.observacao || ''
 }));
 origSetItem(KEYS.TX, JSON.stringify(mappedTxs));
-// 2. Jornadas
 const dbWork = workRes.data || [];
 knownDbWorkDates = new Set(dbWork.map((r) => r.data));
 const mappedWork = {};
@@ -231,7 +371,6 @@ deliveries: Number(r.entregas) || 0
 };
 });
 origSetItem(KEYS.WORK, JSON.stringify(mappedWork));
-// 3. Configurações
 const cfg = cfgRes.data;
 if (cfg) {
 origSetItem(KEYS.GOAL, String(cfg.meta_diaria ?? 180));
@@ -256,17 +395,14 @@ isApplyingCloud = false;
 async function syncLocalToCloud() {
 if (!sb || !currentUser) return;
 try {
-// 1. Sincronizar Lançamentos
 const rawTxs = JSON.parse(localStorage.getItem(KEYS.TX) || '[]');
 const validTxs = rawTxs.filter((t) => !String(t.id || '').startsWith('ex'));
 const currentUUIDs = new Set(validTxs.filter((t) => isUUID(t.id)).map((t) => t.id));
-// Apagar excluídos
 const deletedIds = [...knownDbTxIds].filter((id) => !currentUUIDs.has(id));
 if (deletedIds.length > 0) {
 await sb.from('lancamentos').delete().in('id', deletedIds);
 deletedIds.forEach((id) => knownDbTxIds.delete(id));
 }
-// Atualizar existentes (com UUID)
 const toUpdate = validTxs.filter((t) => isUUID(t.id)).map((t) => ({
 id: t.id,
 user_id: currentUser.id,
@@ -283,7 +419,6 @@ observacao: t.note || null
 if (toUpdate.length > 0) {
 await sb.from('lancamentos').upsert(toUpdate);
 }
-// Inserir novos (sem UUID ainda)
 const newItems = validTxs.filter((t) => !isUUID(t.id));
 if (newItems.length > 0) {
 const payload = newItems.map((t) => ({
@@ -313,7 +448,6 @@ if (typeof window.init === 'function') window.init();
 isApplyingCloud = false;
 }
 }
-// 2. Sincronizar Jornadas
 const rawWork = JSON.parse(localStorage.getItem(KEYS.WORK) || '{}');
 const currentDates = new Set(Object.keys(rawWork));
 const deletedDates = [...knownDbWorkDates].filter((d) => !currentDates.has(d));
@@ -336,25 +470,20 @@ if (workRows.length > 0) {
 await sb.from('jornadas').upsert(workRows, { onConflict: 'user_id,data' });
 workRows.forEach((r) => knownDbWorkDates.add(r.data));
 }
-// 3. Sincronizar Configurações
-const metaDiaria = Number(localStorage.getItem(KEYS.GOAL) ?? 180);
-const metaMensal = Number(localStorage.getItem(KEYS.MGOAL) ?? 0);
-const ultimoPreco = Number(localStorage.getItem(KEYS.FUEL) || 0) || null;
-const fotoPerfil = localStorage.getItem(KEYS.AVATAR) || null;
 await sb.from('configuracoes').upsert({
 user_id: currentUser.id,
-meta_diaria: metaDiaria,
-meta_mensal: metaMensal,
-ultimo_preco_litro: ultimoPreco,
-foto_perfil: fotoPerfil,
+meta_diaria: Number(localStorage.getItem(KEYS.GOAL) ?? 180),
+meta_mensal: Number(localStorage.getItem(KEYS.MGOAL) ?? 0),
+ultimo_preco_litro: Number(localStorage.getItem(KEYS.FUEL) || 0) || null,
+foto_perfil: localStorage.getItem(KEYS.AVATAR) || null,
 atualizado_em: new Date().toISOString()
 }, { onConflict: 'user_id' });
 } catch (err) {
-console.error('Erro ao sincronizar com Supabase:', err);
+console.error('Erro ao sincronizar:', err);
 }
 }
-function loadSupabaseSDK() {
-injectAuthUI();
+function startAuthFlow() {
+injectStylesAndAuthUI();
 const script = document.createElement('script');
 script.src = 'jsdelivr.net';
 script.onload = async () => {
@@ -362,13 +491,19 @@ sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const { data } = await sb.auth.getSession();
 if (data && data.session && data.session.user) {
 await onUserLoggedIn(data.session.user);
+} else {
+document.getElementById('lkLoadingBox').style.display = 'none';
+document.getElementById('lkFormWrapper').style.display = 'block';
 }
+};
+script.onerror = () => {
+document.getElementById('lkLoadingBox').textContent = 'Sem conexão com o servidor. Verifique sua internet e recarregue.';
 };
 document.head.appendChild(script);
 }
 if (document.readyState === 'loading') {
-document.addEventListener('DOMContentLoaded', loadSupabaseSDK);
+document.addEventListener('DOMContentLoaded', startAuthFlow);
 } else {
-loadSupabaseSDK();
+startAuthFlow();
 }
 })();
