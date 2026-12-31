@@ -11,6 +11,7 @@
         return {
             name: 'AZ160',
             type: 'combustao',
+            ownership: 'alugada',
             odometer: 0,
             kmPerLiter: 31.5,
             tankLiters: 13,
@@ -28,6 +29,18 @@
         }
     }
 
+    function getOwnershipLabel(ownership) {
+        if (ownership === 'financiada') return 'Parcela da Moto';
+        if (ownership === 'propria') return 'Documentação / IPVA';
+        return 'Aluguel da Moto';
+    }
+
+    function getOwnershipShort(ownership) {
+        if (ownership === 'financiada') return 'Financiada';
+        if (ownership === 'propria') return 'Própria';
+        return 'Alugada';
+    }
+
     function fmtNum(val) {
         return (Number(val) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     }
@@ -38,6 +51,7 @@
         applyVehicleAdaptations(clean);
         renderVehicleBanner();
         updateFuelEstimateBoxes();
+        updateDisplayedRentLabels(clean);
         if (!skipCloud) pushVehicleToCloud(clean);
     }
 
@@ -77,7 +91,23 @@
             if (fuelCat) {
                 fuelCat.label = veh.type === 'eletrica' ? 'Recarga / Energia' : 'Combustível';
             }
+            const rentCat = CATEGORIES.expense.find(function (c) { return c.id === 'Aluguel da Moto'; });
+            if (rentCat) {
+                rentCat.label = getOwnershipLabel(veh.ownership);
+            }
         }
+    }
+
+    function updateDisplayedRentLabels(veh) {
+        const targetLabel = getOwnershipLabel(veh.ownership);
+        const candidates = document.querySelectorAll('p, span, div, h3, h4');
+        candidates.forEach(function (node) {
+            if (node.children.length > 0) return;
+            const txt = (node.textContent || '').trim();
+            if (txt === 'Aluguel da Moto' || txt === 'Parcela da Moto' || txt === 'Documentação / IPVA') {
+                if (txt !== targetLabel) node.textContent = targetLabel;
+            }
+        });
     }
 
     function updateFuelEstimateBoxes() {
@@ -146,13 +176,27 @@
 
         const title = el('p', 'font-size:12px;font-weight:800;color:#fbbf24;text-transform:uppercase;letter-spacing:0.5px;margin:0 0 10px;', 'Meu Veículo');
 
-        const gridType = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;');
+        // Tipo: Combustão ou Moto Elétrica
+        const gridType = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;margin-bottom:8px;');
         const btnComb = el('button', 'border:none;border-radius:9px;padding:8px;font-size:12px;font-weight:800;cursor:pointer;', 'Combustão');
         btnComb.type = 'button';
         const btnElec = el('button', 'border:none;border-radius:9px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;', 'Moto Elétrica');
         btnElec.type = 'button';
         gridType.appendChild(btnComb);
         gridType.appendChild(btnElec);
+
+        // Situação: Alugada, Financiada ou Própria
+        const lblOwn = el('label', 'display:block;font-size:11px;color:#94a3b8;margin-bottom:4px;', 'Situação da Moto');
+        const gridOwn = el('div', 'display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#090d16;padding:4px;border-radius:12px;border:1px solid #1e293b;margin-bottom:10px;');
+        const btnOwnRent = el('button', 'border:none;border-radius:9px;padding:7px 4px;font-size:11px;font-weight:800;cursor:pointer;', 'Alugada');
+        btnOwnRent.type = 'button';
+        const btnOwnFin = el('button', 'border:none;border-radius:9px;padding:7px 4px;font-size:11px;font-weight:700;cursor:pointer;', 'Financiada');
+        btnOwnFin.type = 'button';
+        const btnOwnProp = el('button', 'border:none;border-radius:9px;padding:7px 4px;font-size:11px;font-weight:700;cursor:pointer;', 'Própria');
+        btnOwnProp.type = 'button';
+        gridOwn.appendChild(btnOwnRent);
+        gridOwn.appendChild(btnOwnFin);
+        gridOwn.appendChild(btnOwnProp);
 
         function createField(labelText, inputId, type, placeholder, step) {
             const wrap = el('div', 'margin-bottom:8px;');
@@ -169,63 +213,75 @@
         }
 
         const fName = createField('Modelo da Moto', 'vehNameInput', 'text', 'Ex: CG 160, Factor 150, AZ160');
-        const fOdo = createField('KM Atual do Painel', 'vehOdoInput', 'number', 'Ex: 25400', '1');
-
-        const fuelGrid = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;');
-        fuelGrid.appendChild(createField('Consumo Médio (km/L)', 'vehConsInput', 'number', '31.5', '0.1'));
-        fuelGrid.appendChild(createField('Tanque Cheio (Litros)', 'vehTankInput', 'number', '13', '0.5'));
-
-        const oilWrap = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;');
-        oilWrap.appendChild(createField('Troca Óleo a cada (km)', 'vehOilIntInput', 'number', '1000', '100'));
-        oilWrap.appendChild(createField('KM da Última Troca', 'vehLastOilInput', 'number', '25000', '1'));
-
-        const btnRow = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;');
-        const saveBtn = el('button', 'border:none;border-radius:12px;padding:10px;font-size:12px;font-weight:800;background:#10b981;color:#052e16;cursor:pointer;', 'Salvar Moto');
-        saveBtn.type = 'button';
-
-        const resetOilBtn = el('button', 'border:1px solid rgba(245,158,11,0.4);border-radius:12px;padding:10px;font-size:11px;font-weight:800;background:rgba(245,158,11,0.14);color:#fbbf24;cursor:pointer;', 'Troquei o Óleo Hoje');
-        resetOilBtn.type = 'button';
-
-        btnRow.appendChild(saveBtn);
-        btnRow.appendChild(resetOilBtn);
-
-        box.appendChild(title);
-        box.appendChild(gridType);
-        box.appendChild(fName);
-        box.appendChild(fOdo);
-        box.appendChild(fuelGrid);
-        box.appendChild(oilWrap);
-        box.appendChild(btnRow);
-
-        const logoutBox = document.getElementById('lukasLogoutBox');
-        if (logoutBox && logoutBox.parentElement === container) {
-            container.insertBefore(box, logoutBox);
-        } else {
-            container.appendChild(box);
-        }
-
-        let tempType = getVehicle().type;
-
-        function updateTypeUI(t) {
-            tempType = t;
-            const isElec = t === 'eletrica';
-            btnComb.style.background = !isElec ? '#f59e0b' : 'transparent';
-            btnComb.style.color = !isElec ? '#090d16' : '#94a3b8';
-            btnElec.style.background = isElec ? '#38bdf8' : 'transparent';
-            btnElec.style.color = isElec ? '#090d16' : '#94a3b8';
-            fuelGrid.style.display = isElec ? 'none' : 'grid';
-         oilWrap.style.display = isElec ? 'none' : 'grid';
+     const fOdo = createField('KM Atual do Painel', 'vehOdoInput', 'number', 'Ex: 25400', '1');
+const fuelGrid = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;');
+fuelGrid.appendChild(createField('Consumo Médio (km/L)', 'vehConsInput', 'number', '31.5', '0.1'));
+fuelGrid.appendChild(createField('Tanque Cheio (Litros)', 'vehTankInput', 'number', '13', '0.5'));
+const oilWrap = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;');
+oilWrap.appendChild(createField('Troca Óleo a cada (km)', 'vehOilIntInput', 'number', '1000', '100'));
+oilWrap.appendChild(createField('KM da Última Troca', 'vehLastOilInput', 'number', '25000', '1'));
+const btnRow = el('div', 'display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;');
+const saveBtn = el('button', 'border:none;border-radius:12px;padding:10px;font-size:12px;font-weight:800;background:#10b981;color:#052e16;cursor:pointer;', 'Salvar Moto');
+saveBtn.type = 'button';
+const resetOilBtn = el('button', 'border:1px solid rgba(245,158,11,0.4);border-radius:12px;padding:10px;font-size:11px;font-weight:800;background:rgba(245,158,11,0.14);color:#fbbf24;cursor:pointer;', 'Troquei o Óleo Hoje');
+resetOilBtn.type = 'button';
+btnRow.appendChild(saveBtn);
+btnRow.appendChild(resetOilBtn);
+box.appendChild(title);
+box.appendChild(gridType);
+box.appendChild(lblOwn);
+box.appendChild(gridOwn);
+box.appendChild(fName);
+box.appendChild(fOdo);
+box.appendChild(fuelGrid);
+box.appendChild(oilWrap);
+box.appendChild(btnRow);
+const logoutBox = document.getElementById('lukasLogoutBox');
+if (logoutBox && logoutBox.parentElement === container) {
+container.insertBefore(box, logoutBox);
+} else {
+container.appendChild(box);
+}
+let tempType = getVehicle().type;
+let tempOwnership = getVehicle().ownership;
+function updateTypeUI(t) {
+tempType = t;
+const isElec = t === 'eletrica';
+btnComb.style.background = !isElec ? '#f59e0b' : 'transparent';
+btnComb.style.color = !isElec ? '#090d16' : '#94a3b8';
+btnElec.style.background = isElec ? '#38bdf8' : 'transparent';
+btnElec.style.color = isElec ? '#090d16' : '#94a3b8';
+fuelGrid.style.display = isElec ? 'none' : 'grid';
+oilWrap.style.display = isElec ? 'none' : 'grid';
 resetOilBtn.style.display = isElec ? 'none' : 'block';
 saveBtn.style.gridColumn = isElec ? 'span 2' : 'span 1';
 }
+function updateOwnershipUI(own) {
+tempOwnership = own || 'alugada';
+const opts = [
+{ id: 'alugada', btn: btnOwnRent, color: '#a78bfa' },
+{ id: 'financiada', btn: btnOwnFin, color: '#fbbf24' },
+{ id: 'propria', btn: btnOwnProp, color: '#34d399' }
+];
+opts.forEach(function (item) {
+const active = tempOwnership === item.id;
+item.btn.style.background = active ? item.color : 'transparent';
+item.btn.style.color = active ? '#090d16' : '#94a3b8';
+item.btn.style.fontWeight = active ? '800' : '700';
+});
+}
 btnComb.onclick = function () { updateTypeUI('combustao'); };
 btnElec.onclick = function () { updateTypeUI('eletrica'); };
+btnOwnRent.onclick = function () { updateOwnershipUI('alugada'); };
+btnOwnFin.onclick = function () { updateOwnershipUI('financiada'); };
+btnOwnProp.onclick = function () { updateOwnershipUI('propria'); };
 saveBtn.onclick = function () {
 const odoVal = Number(document.getElementById('vehOdoInput').value) || 0;
 const lastOilVal = Number(document.getElementById('vehLastOilInput').value) || 0;
 saveVehicle({
 name: document.getElementById('vehNameInput').value.trim() || 'Minha Moto',
 type: tempType,
+ownership: tempOwnership,
 odometer: odoVal,
 kmPerLiter: Number(document.getElementById('vehConsInput').value) || 31.5,
 tankLiters: Number(document.getElementById('vehTankInput').value) || 13,
@@ -244,6 +300,7 @@ saveVehicle(current);
 if (typeof showToast === 'function') showToast('Troca de óleo zerada no KM ' + odoNow + '!');
 };
 window._updateVehTypeUI = updateTypeUI;
+window._updateVehOwnershipUI = updateOwnershipUI;
 populateSettingsForm();
 }
 function populateSettingsForm() {
@@ -257,6 +314,7 @@ document.getElementById('vehTankInput').value = v.tankLiters || 13;
 document.getElementById('vehOilIntInput').value = v.oilInterval || 1000;
 document.getElementById('vehLastOilInput').value = v.lastOilKm || 0;
 if (typeof window._updateVehTypeUI === 'function') window._updateVehTypeUI(v.type);
+if (typeof window._updateVehOwnershipUI === 'function') window._updateVehOwnershipUI(v.ownership);
 }
 function renderVehicleBanner() {
 const balanceCard = document.getElementById('balanceCard');
@@ -274,8 +332,9 @@ const costPerKm = (v.type === 'combustao' && fuelPrice > 0 && v.kmPerLiter > 0)
 : (v.type === 'eletrica' ? '100% Elétrica' : fmtNum(v.kmPerLiter) + ' km/L');
 card.innerHTML = '';
 const left = el('div', 'min-width:0;');
-const top = el('div', 'display:flex;align-items:center;gap:6px;');
+const top = el('div', 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;');
 top.appendChild(el('span', 'font-size:13px;font-weight:800;color:#ffffff;', v.name));
+top.appendChild(el('span', 'font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:rgba(167,139,250,0.15);color:#c4b5fd;', getOwnershipShort(v.ownership)));
 top.appendChild(el('span', 'font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:rgba(56,189,248,0.15);color:#7dd3fc;', costPerKm));
 left.appendChild(top);
 left.appendChild(el('p', 'font-size:11px;color:#94a3b8;margin:2px 0 0;', 'Painel: ' + Number(v.odometer || 0).toLocaleString('pt-BR') + ' km'));
@@ -314,10 +373,12 @@ card.appendChild(right);
 }
 }
 function hookVehicle() {
-applyVehicleAdaptations(getVehicle());
+const v = getVehicle();
+applyVehicleAdaptations(v);
 injectSettingsSection();
 renderVehicleBanner();
 updateFuelEstimateBoxes();
+updateDisplayedRentLabels(v);
 initCloudVehicle();
 if (typeof window.openSettingsModal === 'function' && !window.openSettingsModal._vehHooked) {
 const origSettings = window.openSettingsModal;
@@ -327,6 +388,22 @@ populateSettingsForm();
 origSettings.apply(this, arguments);
 };
 window.openSettingsModal._vehHooked = true;
+}
+if (typeof window.openEntryModal === 'function' && !window.openEntryModal._vehHooked) {
+const origEntry = window.openEntryModal;
+window.openEntryModal = function () {
+applyVehicleAdaptations(getVehicle());
+origEntry.apply(this, arguments);
+};
+window.openEntryModal._vehHooked = true;
+}
+if (typeof window.setFormType === 'function' && !window.setFormType._vehHooked) {
+const origType = window.setFormType;
+window.setFormType = function () {
+applyVehicleAdaptations(getVehicle());
+origType.apply(this, arguments);
+};
+window.setFormType._vehHooked = true;
 }
 if (typeof window.handleSaveEntry === 'function' && !window.handleSaveEntry._vehHooked) {
 const origSave = window.handleSaveEntry;
@@ -347,18 +424,24 @@ window.handleSaveEntry._vehHooked = true;
 if (typeof window.renderAll === 'function' && !window.renderAll._vehHooked) {
 const origAll = window.renderAll;
 window.renderAll = function () {
+const cur = getVehicle();
+applyVehicleAdaptations(cur);
 origAll.apply(this, arguments);
 renderVehicleBanner();
 updateFuelEstimateBoxes();
+updateDisplayedRentLabels(cur);
 };
 window.renderAll._vehHooked = true;
 }
 if (typeof window.renderDashboard === 'function' && !window.renderDashboard._vehHooked) {
 const origDash = window.renderDashboard;
 window.renderDashboard = function () {
+const cur = getVehicle();
+applyVehicleAdaptations(cur);
 origDash.apply(this, arguments);
 renderVehicleBanner();
 updateFuelEstimateBoxes();
+updateDisplayedRentLabels(cur);
 };
 window.renderDashboard._vehHooked = true;
 }
