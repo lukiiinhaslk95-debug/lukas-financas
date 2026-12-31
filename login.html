@@ -68,13 +68,15 @@
         var abaAtual = 'login';
         var SUPABASE_URL = 'https://supabase.co';
         var SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
-        var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
-        sb.auth.getSession().then(function (res) {
-            if (res.data && res.data.session) {
-                window.location.replace('./index.html');
-            }
-        });
+        if (sb) {
+            sb.auth.getSession().then(function (res) {
+                if (res.data && res.data.session) {
+                    window.location.replace('./index.html');
+                }
+            });
+        }
 
         function exibirAviso(texto, sucesso) {
             var box = document.getElementById('msgBox');
@@ -128,6 +130,10 @@
 
         async function processarAcesso(e) {
             e.preventDefault();
+            if (!sb) {
+                exibirAviso('Erro de conexão com o servidor. Recarregue a página.', false);
+                return;
+            }
             var botao = document.getElementById('submitBtn');
             var email = document.getElementById('emailInput').value.trim();
             var password = document.getElementById('passwordInput').value;
@@ -155,9 +161,9 @@
                 var texto = (erro && erro.message) ? erro.message : 'Erro ao conectar.';
                 if (texto.indexOf('Invalid login') !== -1) texto = 'E-mail ou senha incorretos.';
                 if (texto.indexOf('already registered') !== -1) texto = 'Este e-mail já tem conta. Clique em Entrar.';
-                if (texto.indexOf('Password should be') !== -1) texto = 'A senha precisa ter pelo menos 6 caracteres.';
-                exibirAviso(texto, false);
-                botao.disabled = false;
+if (texto.indexOf('Password should be') !== -1) texto = 'A senha precisa ter pelo menos 6 caracteres.';
+exibirAviso(texto, false);
+botao.disabled = false;
 botao.textContent = abaAtual === 'login' ? 'Entrar no App' : 'Criar Conta e Entrar';
 }
 }
