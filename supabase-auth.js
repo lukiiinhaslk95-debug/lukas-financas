@@ -19,7 +19,16 @@
     let knownDbTxIds = new Set();
     let knownDbWorkDates = new Set();
 
-    const isUUID = (str) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || ''));
+    function isUUID(str) {
+        return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || ''));
+    }
+
+    // Atualiza o cache do PWA automaticamente se houver versão nova
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (regs) {
+            regs.forEach(function (r) { r.update(); });
+        }).catch(function () {});
+    }
 
     const origSetItem = localStorage.setItem.bind(localStorage);
     const origRemoveItem = localStorage.removeItem.bind(localStorage);
@@ -244,12 +253,12 @@
             `;
             document.body.appendChild(screen);
 
-            const tabLogin = document.getElementById('lukasTabLogin');
-            const tabRegister = document.getElementById('lukasTabRegister');
-            const submitBtn = document.getElementById('lukasAuthSubmit');
-            const msgBox = document.getElementById('lukasAuthMsg');
-
-            function switchAuthMode(mode) {authMode = mode;
+const tabLogin = document.getElementById('lukasTabLogin');
+const tabRegister = document.getElementById('lukasTabRegister');
+const submitBtn = document.getElementById('lukasAuthSubmit');
+const msgBox = document.getElementById('lukasAuthMsg');
+function switchAuthMode(mode) {
+authMode = mode;
 msgBox.style.display = 'none';
 if (mode === 'login') {
 tabLogin.className = 'lk-tab active-login';
@@ -263,9 +272,9 @@ submitBtn.style.background = '#10b981';
 submitBtn.textContent = 'Criar Conta e Entrar';
 }
 }
-tabLogin.onclick = () => switchAuthMode('login');
-tabRegister.onclick = () => switchAuthMode('register');
-document.getElementById('lukasAuthForm').onsubmit = async (e) => {
+tabLogin.onclick = function () { switchAuthMode('login'); };
+tabRegister.onclick = function () { switchAuthMode('register'); };
+document.getElementById('lukasAuthForm').onsubmit = async function (e) {
 e.preventDefault();
 if (!sb) return;
 const email = document.getElementById('lukasAuthEmail').value.trim();
@@ -275,14 +284,14 @@ submitBtn.disabled = true;
 submitBtn.textContent = 'Aguarde...';
 try {
 const res = authMode === 'login'
-? await sb.auth.signInWithPassword({ email, password })
-: await sb.auth.signUp({ email, password });
+? await sb.auth.signInWithPassword({ email: email, password: password })
+: await sb.auth.signUp({ email: email, password: password });
 if (res.error) throw res.error;
 if (res.data && res.data.user) {
 await onUserLoggedIn(res.data.user);
 }
 } catch (err) {
-let texto = err.message || 'Erro ao acessar conta.';
+let texto = (err && err.message) ? err.message : 'Erro ao acessar conta.';
 if (texto.includes('Invalid login')) texto = 'E-mail ou senha incorretos.';
 if (texto.includes('already registered')) texto = 'Este e-mail já tem conta. Clique em "Entrar".';
 msgBox.textContent = texto;
@@ -299,23 +308,22 @@ injectLogoutButton();
 function injectLogoutButton() {
 const settingsModal = document.getElementById('settingsModal');
 if (!settingsModal || document.getElementById('lukasLogoutBox')) return;
-const container = settingsModal.querySelector('.space-y-2\.5');
-if (!container) return;
+const buttons = settingsModal.querySelectorAll('button');
+const lastBtn = buttons[buttons.length - 1];
+if (!lastBtn || !lastBtn.parentElement) return;
 const box = document.createElement('div');
 box.id = 'lukasLogoutBox';
-box.style.cssText = 'padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 8px;';
-box.innerHTML = `
-Sair da Conta
-
-`;
-container.appendChild(box);
-document.getElementById('lukasLogoutBtn').onclick = async () => {
+box.style.cssText = 'padding-top: 12px; border-top: 1px solid #1e293b; margin-top: 10px;';
+box.innerHTML = '' +
+'Sair da Conta';
+lastBtn.parentElement.appendChild(box);
+document.getElementById('lukasLogoutBtn').onclick = async function () {
 if (sb) await sb.auth.signOut();
 currentUser = null;
 knownDbTxIds.clear();
 knownDbWorkDates.clear();
 isApplyingCloud = true;
-Object.values(KEYS).forEach((k) => origRemoveItem(k));
+Object.values(KEYS).forEach(function (k) { origRemoveItem(k); });
 isApplyingCloud = false;
 if (typeof closeSettingsModal === 'function') closeSettingsModal();
 document.getElementById('lkLoadingBox').style.display = 'none';
@@ -337,9 +345,10 @@ try {
 const txRes = await sb.from('lancamentos').select('').eq('user_id', currentUser.id).order('data', { ascending: false }).order('criado_em', { ascending: false });
 const workRes = await sb.from('jornadas').select('').eq('user_id', currentUser.id);
 const cfgRes = await sb.from('configuracoes').select('*').eq('user_id', currentUser.id).maybeSingle();
-const dbTxs = Array.isArray(txRes.data) ? txRes.data : new Array();
-knownDbTxIds = new Set(dbTxs.map((r) => r.id));
-const mappedTxs = dbTxs.map((r) => ({
+const dbTxs = Array.isArray(txRes.data) ? txRes.data : [];
+knownDbTxIds = new Set(dbTxs.map(function (r) { return r.id; }));
+const mappedTxs = dbTxs.map(function (r) {
+return {
 id: r.id,
 type: r.tipo === 'ganho' ? 'income' : (r.tipo === 'km' ? 'km' : 'expense'),
 category: r.origem_categoria || 'Outros',
@@ -349,12 +358,13 @@ km: Number(r.km) || 0,
 liters: Number(r.litros) || 0,
 date: r.data,
 note: r.observacao || ''
-}));
+};
+});
 origSetItem(KEYS.TX, JSON.stringify(mappedTxs));
-const dbWork = Array.isArray(workRes.data) ? workRes.data : new Array();
-knownDbWorkDates = new Set(dbWork.map((r) => r.data));
+const dbWork = Array.isArray(workRes.data) ? workRes.data : [];
+knownDbWorkDates = new Set(dbWork.map(function (r) { return r.data; }));
 const mappedWork = {};
-dbWork.forEach((r) => {
+dbWork.forEach(function (r) {
 mappedWork[r.data] = {
 status: r.status === 'trabalhou' ? 'worked' : 'off',
 startTime: r.hora_inicio ? String(r.hora_inicio).slice(0, 5) : '',
@@ -365,8 +375,8 @@ deliveries: Number(r.entregas) || 0
 origSetItem(KEYS.WORK, JSON.stringify(mappedWork));
 const cfg = cfgRes.data;
 if (cfg) {
-origSetItem(KEYS.GOAL, String(cfg.meta_diaria ?? 180));
-origSetItem(KEYS.MGOAL, String(cfg.meta_mensal ?? 0));
+origSetItem(KEYS.GOAL, String(cfg.meta_diaria != null ? cfg.meta_diaria : 180));
+origSetItem(KEYS.MGOAL, String(cfg.meta_mensal != null ? cfg.meta_mensal : 0));
 if (cfg.ultimo_preco_litro) origSetItem(KEYS.FUEL, String(cfg.ultimo_preco_litro));
 else origRemoveItem(KEYS.FUEL);
 if (cfg.foto_perfil) origSetItem(KEYS.AVATAR, cfg.foto_perfil);
@@ -388,15 +398,16 @@ async function syncLocalToCloud() {
 if (!sb || !currentUser) return;
 try {
 const parsedTxs = JSON.parse(localStorage.getItem(KEYS.TX) || 'null');
-const rawTxs = Array.isArray(parsedTxs) ? parsedTxs : new Array();
-const validTxs = rawTxs.filter((t) => !String(t.id || '').startsWith('ex'));
-const currentUUIDs = new Set(validTxs.filter((t) => isUUID(t.id)).map((t) => t.id));
-const deletedIds = Array.from(knownDbTxIds).filter((id) => !currentUUIDs.has(id));
+const rawTxs = Array.isArray(parsedTxs) ? parsedTxs : [];
+const validTxs = rawTxs.filter(function (t) { return !String(t.id || '').startsWith('ex'); });
+const currentUUIDs = new Set(validTxs.filter(function (t) { return isUUID(t.id); }).map(function (t) { return t.id; }));
+const deletedIds = Array.from(knownDbTxIds).filter(function (id) { return !currentUUIDs.has(id); });
 if (deletedIds.length > 0) {
 await sb.from('lancamentos').delete().in('id', deletedIds);
-deletedIds.forEach((id) => knownDbTxIds.delete(id));
+deletedIds.forEach(function (id) { knownDbTxIds.delete(id); });
 }
-const toUpdate = validTxs.filter((t) => isUUID(t.id)).map((t) => ({
+const toUpdate = validTxs.filter(function (t) { return isUUID(t.id); }).map(function (t) {
+return {
 id: t.id,
 user_id: currentUser.id,
 tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'),
@@ -405,4 +416,106 @@ km: Number(t.km) || 0,
 origem_categoria: t.category || 'Outros',
 subcategoria: t.subcategory || null,
 litros: Number(t.liters) || null,
-preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2))
+preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null,
+data: t.date,
+observacao: t.note || null
+};
+});
+if (toUpdate.length > 0) {
+await sb.from('lancamentos').upsert(toUpdate);
+}
+const newItems = validTxs.filter(function (t) { return !isUUID(t.id); });
+if (newItems.length > 0) {
+const payload = newItems.map(function (t) {
+return {
+user_id: currentUser.id,
+tipo: t.type === 'income' ? 'ganho' : (t.type === 'km' ? 'km' : 'gasto'),
+valor: Number(t.amount) || 0,
+km: Number(t.km) || 0,
+origem_categoria: t.category || 'Outros',
+subcategoria: t.subcategory || null,
+litros: Number(t.liters) || null,
+preco_litro: (Number(t.liters) > 0 && Number(t.amount) > 0) ? Number((t.amount / t.liters).toFixed(2)) : null,
+data: t.date,
+observacao: t.note || null
+};
+});
+const resInsert = await sb.from('lancamentos').insert(payload).select();
+const inserted = resInsert.data;
+if (inserted && inserted.length === newItems.length) {
+isApplyingCloud = true;
+const updatedParsed = JSON.parse(localStorage.getItem(KEYS.TX) || 'null');
+const updatedList = Array.isArray(updatedParsed) ? updatedParsed : [];
+newItems.forEach(function (oldItem, idx) {
+const newUuid = inserted[idx].id;
+knownDbTxIds.add(newUuid);
+const found = updatedList.find(function (x) { return x.id === oldItem.id; });
+if (found) found.id = newUuid;
+});
+origSetItem(KEYS.TX, JSON.stringify(updatedList));
+if (typeof window.init === 'function') window.init();
+isApplyingCloud = false;
+}
+}
+const rawWork = JSON.parse(localStorage.getItem(KEYS.WORK) || '{}');
+const currentDates = new Set(Object.keys(rawWork));
+const deletedDates = Array.from(knownDbWorkDates).filter(function (d) { return !currentDates.has(d); });
+if (deletedDates.length > 0) {
+await sb.from('jornadas').delete().eq('user_id', currentUser.id).in('data', deletedDates);
+deletedDates.forEach(function (d) { knownDbWorkDates.delete(d); });
+}
+const workRows = Object.entries(rawWork).map(function (entry) {
+const date = entry[0];
+const info = entry[1] || {};
+const isWorked = info.status === 'worked' || info.status === 'trabalhou';
+return {
+user_id: currentUser.id,
+data: date,
+status: isWorked ? 'trabalhou' : 'folga',
+hora_inicio: isWorked && (info.startTime || info.start) ? (info.startTime || info.start) : null,
+hora_termino: isWorked && (info.endTime || info.end) ? (info.endTime || info.end) : null,
+entregas: isWorked ? (Number(info.deliveries != null ? info.deliveries : info.entregas) || 0) : 0
+};
+});
+if (workRows.length > 0) {
+await sb.from('jornadas').upsert(workRows, { onConflict: 'user_id,data' });
+workRows.forEach(function (r) { knownDbWorkDates.add(r.data); });
+}
+await sb.from('configuracoes').upsert({
+user_id: currentUser.id,
+meta_diaria: Number(localStorage.getItem(KEYS.GOAL) || 180),
+meta_mensal: Number(localStorage.getItem(KEYS.MGOAL) || 0),
+ultimo_preco_litro: Number(localStorage.getItem(KEYS.FUEL) || 0) || null,
+foto_perfil: localStorage.getItem(KEYS.AVATAR) || null,
+atualizado_em: new Date().toISOString()
+}, { onConflict: 'user_id' });
+} catch (err) {
+console.error('Erro ao sincronizar:', err);
+}
+}
+function startAuthFlow() {
+injectStylesAndAuthUI();
+const script = document.createElement('script');
+script.src = 'jsdelivr.net';
+script.onload = async function () {
+sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const resSession = await sb.auth.getSession();
+const session = resSession.data ? resSession.data.session : null;
+if (session && session.user) {
+await onUserLoggedIn(session.user);
+} else {
+document.getElementById('lkLoadingBox').style.display = 'none';
+document.getElementById('lkFormWrapper').style.display = 'block';
+}
+};
+script.onerror = function () {
+document.getElementById('lkLoadingBox').textContent = 'Sem conexão com o servidor. Verifique sua internet e recarregue.';
+};
+document.head.appendChild(script);
+}
+if (document.readyState === 'loading') {
+document.addEventListener('DOMContentLoaded', startAuthFlow);
+} else {
+startAuthFlow();
+}
+})();
