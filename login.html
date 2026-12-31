@@ -37,19 +37,16 @@
     <div class="card">
         <div class="logo">L</div>
         <h1 class="title">Lukas <span class="badge">PRO</span></h1>
-        <p id="subtitleText" class="subtitle">Controle do Entregador.<br>Entre ou crie sua conta para salvar tudo na nuvem.</p>
-
+        <p id="subtitleText" class="subtitle">Controle do Entregador. Entre ou crie sua conta para salvar tudo na nuvem.</p>
         <div id="tabsBox" class="tabs">
             <button type="button" id="tabLogin" class="tab-btn active-login" onclick="mudarTela('login')">Entrar</button>
             <button type="button" id="tabRegister" class="tab-btn" onclick="mudarTela('register')">Criar Conta</button>
         </div>
-
         <form id="authForm" onsubmit="enviarFormulario(event)">
             <div id="emailField" class="field">
                 <label for="emailInput">Seu E-mail</label>
                 <input type="email" id="emailInput" required placeholder="exemplo@gmail.com">
             </div>
-
             <div id="passwordField" class="field">
                 <label id="passwordLabel" for="passwordInput">Sua Senha</label>
                 <div class="input-wrap">
@@ -57,37 +54,29 @@
                     <button type="button" id="togglePassBtn" class="toggle-pass" onclick="alternarSenha()">Mostrar</button>
                 </div>
             </div>
-
             <div id="forgotRow" class="forgot-row">
                 <button type="button" class="link-btn" onclick="mudarTela('forgot')">Esqueci minha senha</button>
             </div>
-
             <div id="msgBox" class="msg-box"></div>
-
             <button type="submit" id="submitBtn" class="submit-btn">Entrar no App</button>
-
             <div id="backRow" class="back-row" style="display:none;">
                 <button type="button" class="link-btn" onclick="mudarTela('login')">Voltar para o Login</button>
             </div>
         </form>
     </div>
-
     <script>
         var telaAtual = 'login';
         var emRecuperacao = window.location.hash.indexOf('type=recovery') !== -1;
         var sb = null;
-
-        var SUPABASE_URL = 'https://supabase.co';
-        var SUPABASE_KEY = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
-        var SDK_SRC = 'https://jsdelivr.net';
-
+        var sbUrl = ['https:/', 'bhssxxumarpeysjklnfo' + '.supabase.co'].join('/');
+        var sbKey = 'sb_publishable_k_P-rpqR7IXXFYJQ7BC7YQ_0_cpwZKn';
+        var sdkSrc = ['https:/', 'cdn.jsdelivr.net', 'npm', '@supabase', 'supabase-js@2'].join('/');
         function exibirAviso(texto, sucesso) {
             var box = document.getElementById('msgBox');
             box.textContent = texto;
             box.className = 'msg-box ' + (sucesso ? 'msg-success' : 'msg-error');
             box.style.display = 'block';
         }
-
         function alternarSenha() {
             var campo = document.getElementById('passwordInput');
             var botao = document.getElementById('togglePassBtn');
@@ -95,11 +84,9 @@
             campo.type = escondido ? 'text' : 'password';
             botao.textContent = escondido ? 'Ocultar' : 'Mostrar';
         }
-
         function mudarTela(novaTela) {
             telaAtual = novaTela;
             document.getElementById('msgBox').style.display = 'none';
-
             var tabs = document.getElementById('tabsBox');
             var tLogin = document.getElementById('tabLogin');
             var tReg = document.getElementById('tabRegister');
@@ -112,7 +99,6 @@
             var backRow = document.getElementById('backRow');
             var btn = document.getElementById('submitBtn');
             var sub = document.getElementById('subtitleText');
-
             if (novaTela === 'login') {
                 tabs.style.display = 'grid';
                 tLogin.className = 'tab-btn active-login';
@@ -126,7 +112,7 @@
                 backRow.style.display = 'none';
                 btn.style.background = '#f59e0b';
                 btn.textContent = 'Entrar no App';
-                sub.innerHTML = 'Controle do Entregador.<br>Entre ou crie sua conta para salvar tudo na nuvem.';
+                sub.textContent = 'Controle do Entregador. Entre ou crie sua conta para salvar tudo na nuvem.';
             } else if (novaTela === 'register') {
                 tabs.style.display = 'grid';
                 tReg.className = 'tab-btn active-register';
@@ -140,7 +126,7 @@
                 backRow.style.display = 'none';
                 btn.style.background = '#10b981';
                 btn.textContent = 'Criar Conta e Entrar';
-                sub.innerHTML = 'Crie sua conta grátis para proteger seus dados.';
+                sub.textContent = 'Crie sua conta grátis para proteger seus dados.';
             } else if (novaTela === 'forgot') {
                 tabs.style.display = 'none';
                 emailField.style.display = 'block';
@@ -151,7 +137,7 @@
                 backRow.style.display = 'block';
                 btn.style.background = '#f59e0b';
                 btn.textContent = 'Enviar Link de Recuperação';
-                sub.innerHTML = 'Digite seu e-mail cadastrado para receber o link de troca de senha.';
+                sub.textContent = 'Digite seu e-mail cadastrado para receber o link de troca de senha.';
             } else if (novaTela === 'recovery') {
                 tabs.style.display = 'none';
                 emailField.style.display = 'none';
@@ -163,17 +149,17 @@
                 forgotRow.style.display = 'none';
                 backRow.style.display = 'none';
                 btn.style.background = '#10b981';
-                btn.textContent = 'Salvar Nova Senha';
-sub.innerHTML = 'Escolha uma nova senha de pelo menos 6 caracteres.';
+             btn.textContent = 'Salvar Nova Senha';
+sub.textContent = 'Escolha uma nova senha de pelo menos 6 caracteres.';
 }
 }
 if (emRecuperacao) {
 mudarTela('recovery');
 }
 var sdk = document.createElement('script');
-sdk.src = SDK_SRC;
+sdk.src = sdkSrc;
 sdk.onload = function () {
-sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+sb = window.supabase.createClient(sbUrl, sbKey);
 sb.auth.onAuthStateChange(function (event, session) {
 if (event === 'PASSWORD_RECOVERY') {
 emRecuperacao = true;
